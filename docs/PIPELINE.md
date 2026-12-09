@@ -408,7 +408,7 @@ can't tell doesn't take a docket out of the study.
 
 | Step | Gate | Only if | Asks for | Follows |
 |---|---|---|---|---|
-| L1a–d Scope | scope | — | S1, S2, S3, S4, one at a time; each halts the docket when it rules scope out | the scope step before it |
+| L1a–d Scope | scope | — | S1, S2, S3, S4, one at a time; each halts the docket when it rules scope out, reading each answer as the facts will: one that is "not stated" or has no verified quote falls back to the scan's | the scope step before it |
 | L2a Filing date | — | — | the filing date as a document states it | — |
 | L2b Earliest event | — | L2a not stated | the earliest dated event showing the appeal existed | L2a |
 | L3a Town decision | — | — | T1 | — |

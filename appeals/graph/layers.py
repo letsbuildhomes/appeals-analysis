@@ -143,6 +143,21 @@ def verify_quotes(value, docket):
     return walk(value), counts['checked'], counts['verified']
 
 
+def settled_answers(pipeline, scan, results):
+    """Every step's answer as the published facts will read it, for deciding whether to halt. Where a field falls
+    back to the scan (the step answered "not stated" and the field keeps the scan's answer when unsure, or its quote
+    didn't check out), the step's answer at that field's path becomes the scan's. A docket then stops only on an
+    answer the facts will use."""
+    answers = {sid: r['answer'] for sid, r in results.items() if r.get('answer') is not None}
+    for f in pipeline.fields:
+        if not (f.step and f.scan and f.path) or f.per_item or f.steps or f.step.id not in answers:
+            continue
+        fact = _resolve_one(f, scan, results)
+        if fact['source'] == 'scan':
+            answers[f.step.id] = {**answers[f.step.id], f.path: {'answer': fact['answer'], 'quotes': []}}
+    return answers
+
+
 def halts(step, answers):
     """Whether a step's answer stops the later steps (its halt_unless is false). `answers`: every answer so far."""
     if step.halt_unless is None:

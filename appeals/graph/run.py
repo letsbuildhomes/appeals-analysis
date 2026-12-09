@@ -199,8 +199,7 @@ class Runner:
                 result = await self._ask(run_id, number, docket, base, base_key, step, step.id, entry, prompt, chain,
                                          history)
             results[step.id] = result
-            answers = {sid: r['answer'] for sid, r in results.items() if r.get('answer') is not None}
-            if result.get('answer') is not None and layers.halts(step, answers):
+            if result.get('answer') is not None and layers.halts(step, layers.settled_answers(p, scan, results)):
                 halted = step.id
         return results
 

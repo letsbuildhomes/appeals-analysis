@@ -401,6 +401,21 @@ def test_none_found_needs_no_quote_and_is_recorded_as_no():
     assert place['place_within_town']['answer'] == NOT_STATED
 
 
+def test_a_docket_halts_only_on_scope_answers_the_facts_will_use():
+    pipeline = build(THRESHOLDS)
+    quoted = [{'doc': 1, 'page': 1, 'quote': 'clearing work on Lots 1 and 3', 'verified': True}]
+    scan = {**IN_SCOPE_SCAN, 'S2': {'create building lots': 0.99, 'build a new structure': 0.01}}
+    results = {'L1b': {'answer': {'change': {'answer': 'not stated', 'quotes': []}}},
+               'L1d': {'answer': {'units': {'answer': 'neither', 'quotes': quoted}}}}
+    assert layers.halts(pipeline.nodes['L1d'], {sid: r['answer'] for sid, r in results.items()})
+    settled = layers.settled_answers(pipeline, scan, results)
+    assert settled['L1b']['change']['answer'] == 'create building lots'
+    assert not layers.halts(pipeline.nodes['L1d'], settled)          # the facts keep the scan's lots, so in scope
+    unverified = {'L1b': {'answer': {'change': {'answer': 'no physical change',
+                                                'quotes': [{'doc': 1, 'page': 1, 'quote': 'x', 'verified': False}]}}}}
+    assert not layers.halts(pipeline.nodes['L1b'], layers.settled_answers(pipeline, scan, unverified))
+
+
 def test_a_scope_step_that_cannot_tell_neither_ends_the_chain_nor_takes_the_docket_out():
     pipeline = build(THRESHOLDS)
     unsure = {'housing': {'answer': 'not stated', 'quotes': []}}
