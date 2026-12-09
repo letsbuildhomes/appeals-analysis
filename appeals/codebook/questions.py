@@ -207,6 +207,23 @@ G2 = ChoiceSet('G2', topics.GROUNDS,
     why='Which kinds of judgment standard each appeal turned on, and how far each got. "Decided, disputed" is what '
         'makes a standard central to the appeal.')
 
+# Whether a party made a subjective argument on each topic: judged by the argument, not by the topic coming up.
+# The scan's "no" is final below the follow-up threshold; L8_<kind>_discretion checks the rest.
+G5 = ChoiceSet('G5', topics.GROUNDS,
+    ask='Topic: {item}.\n\nDid anyone in this appeal argue about whether the project should be approved, or on what '
+        'conditions, based on something on this topic that can only be settled by a subjective judgment? Examples: '
+        'whether an effect is undue, whether a design fits the neighborhood, whether a supply is adequate. Count only '
+        'arguments that are mainly about this topic, not ones about another topic that touch on it.\n\n'
+        'It doesn\'t count if a clear rule can settle the argument, such as a measurement, a definition or a state '
+        'standard. It also doesn\'t count if the topic is only mentioned, for example as background or to show who '
+        'may appeal.',
+    items=GROUPS,
+    options={'no': 'No one made a subjective argument about this topic.',
+             'yes, not decided': 'Someone made a subjective argument about this topic, and the court did not rule on it.',
+             'yes, decided': 'Someone made a subjective argument about this topic, and the court ruled on it.'},
+    null='no',
+    why='Whether discretion was at issue on each topic: an argument only a subjective judgment can settle.')
+
 # The other kinds of question an appeal can turn on, asked like the judgment groups so a docket shows every
 # kind it had. Distilled from 25 candidates tested against an answer key.
 OTHER_LEVELS = {
@@ -369,5 +386,5 @@ D2 = Question('D2', topics.STAY_DESIGN,
     why='Design changes the court imposed, short of denial.')
 
 
-ALL = [S1, S2, S3, S4, F1, U1, U2, U3, K1, T1, A1, G1, G2, G3, G4, C1, C2, C3, C4, C5,
+ALL = [S1, S2, S3, S4, F1, U1, U2, U3, K1, T1, A1, G1, G2, G5, G3, G4, C1, C2, C3, C4, C5,
        D1, U4, U5, D2]

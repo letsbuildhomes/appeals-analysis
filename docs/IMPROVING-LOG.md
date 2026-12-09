@@ -419,3 +419,54 @@ would keep the whole appeal or an appellant from being heard. Each ends by sayin
   right-of-way gives a vested right under the statute then in force. That right comes from the right-of-way's age,
   not from an earlier permit, so under the new test it isn't this kind. A definition gap; the key may belong under
   nonconforming instead.
+
+## Subjective arguments: G5 and its follow-up (2026-12-08)
+
+Scored against 57 appeals read in full by Sonnet reviewers for the Act 152 report review, not against the answer
+key (`data/judgment-check-2026-12/`, scoring in `scripts/probe_score.py`). The project owner ruled on what counts:
+an argument a party raised counts whether or not the court decided it; it is judged by the standard the party
+relied on, not by the topic; a court finding no party contested, and an argument made only in a side motion, do
+not count; a soft standard counts even when one fact settled it; a town board's finding counts when a party relies
+on it. Fourteen appeals were held out by a hash of the docket number before any wording changed.
+
+| Run | What changed | Appeals right (of 46) | Topics right (of 377) | Cost |
+|---|---|---|---|---|
+| `20261208-211609-abe2` | G5 added (scan only) | 37 | 297 | $0.05 |
+| `20261208-212428-ea5a` | G5 leaves out topics only mentioned | 40 | 302 | $0.05 |
+| `20261208-212504-9d2c` | G5 also keeps to its own topic (the version kept) | 40 | 311 | $0.05 |
+| `20261208-214058-599b`, `-215716-67b1` | Follow-up that lists each topic's arguments and classifies them (dropped; scored before the last yardstick corrections) | 40–41 | 349–354 | $1.79, $0.52 |
+| `20261208-222458-8316` | Follow-up as one confirm-or-refute check per topic | 40 | 356 | $0.18 |
+| `20261208-222829-d379` | The check counts raised arguments and arguments on several topics (kept) | 43 | 353 | $0.16 |
+
+Today's fields score 35 and 323 (`judgment_at_issue`, `judgment_grounds`). The kept version gets 13 of 13 held-out
+appeals.
+
+- **The scan's "no" is reliable and its "yes" is not:** 0 of 233 topics below 0.3 were wrong; 64 of 100 at 0.5 or
+  more were. Wording changes to G5 didn't move the held-out appeals; the follow-up is what fixes the "yes" answers.
+- **Listing arguments doesn't work,** as in the original design work: the list missed arguments (Williston's
+  "every effort" condition), listed the court's findings as arguments, repeated itself, and changed between runs.
+- **The first check was too strict:** it refused arguments only raised (a Statement of Questions question, an
+  applicant appealing a denial) and arguments spanning two topics, 12 misses. Saying both count brought misses to 4.
+- **Left:** 117-6-09's "every effort" argument is still missed; 290-12-07 and 223-11-09 are borderline.
+- **Who won** (run `20261208-230829-9cdd`, $0.05): a follow-up asks the court's result where the check found a
+  decided subjective argument, 52 topics. The reviewers recorded no results, so two Sonnet subagents read 9 of
+  them blind: 8 agreed. In 126-6-07 the step answered "met" from the lighting strand while the court found the
+  buildings too close to the neighbors, so the topic was partly met: one topic can hold several rulings.
+- **"Partly met" spelled out** (run `20261208-235009-dede`, $0.02): the step now answers for every ruling under the
+  topic, and "partly met" when they differ. All 9 first cases agreed, 126-6-07 included. "Partly met" rose from 4
+  answers to 12. Of 9 more cases read blind, 5 agreed exactly and 1 differed only on whether a condition was aimed
+  at the standard. Two were rulings the court never made (110-8-14 left the variance for trial; 80-7-19 held the
+  bylaws give no review of the burden), which the check had passed as decided. One was a "partly met" where the
+  court approved with conditions and a moved building envelope (211-11-04). Of 4 "partly met" answers checked, 2
+  held.
+- **Conditions and "not decided"** (run `20261209-000229-32d3`, $0.02): a condition or required change that lets the
+  project pass is "met with conditions", and the step may answer that the court never ruled. The 18 known cases
+  rose to 16 exact (17 on who won). Nine fresh cases, read blind, agreed on 6, with a seventh debatable; the bar set
+  beforehand was 8. "Partly met" was still overused (32-2-10, one variance simply denied), and an applicant's
+  appeal confused it (136-8-01, the second driveway was denied, answered "met with conditions").
+- **Decision: the who-won step is dropped.** Around 70 to 75% on fresh cases isn't enough for figures like "16 of
+  33", and the errors had no single cause to fix. Who won stays on `judgment_results`, with its known problem.
+- **Also fixed:** scope halting now reads each answer as the facts will. Four published appeals (74-6-17, 195-9-07,
+  227-9-06, 28-2-05) had halted on a scope answer that was "not stated" or unquoted while the facts kept the scan's
+  in-scope answer, so their later answers were the scan's, unchecked.
+

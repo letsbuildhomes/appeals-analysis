@@ -261,6 +261,24 @@ and the court ruled on it ("decided, disputed"). Every other kind of question an
 the same way (G3), so a docket shows every kind it dealt with, and an appeal with no central judgment standard
 shows what it turned on instead (`what_was_central`).
 
+A **subjective argument** (G5) is narrower than a judgment standard at issue: a party made it in this appeal,
+about this topic, resting on a standard that calls for judgment ("undue", "compatible", "adequate") rather than a
+measurement, a definition, a state rule or permit, or a question of law. Raising it counts, including in the
+Statement of Questions or by appealing a denial that rested on it. G2 asks how far a topic's judgment standard
+got; G5 asks whether anyone actually made such an argument, judged by the argument rather than by the topic
+coming up. `discretion_at_issue` and `discretion_decided` come from G5 and its follow-ups.
+
+**How G5 was chosen.** It was tested in December 2026 against 57 appeals read in full by reviewers
+(`data/judgment-check-2026-12/`), after a check found the judgment-standard fields flagging topics whose dispute
+turned on a number, a definition or a state rule. What it settled:
+- **The scan's "no" is reliable, its "yes" is not:** below a 0.3 chance, 0 of 233 topic answers were wrong; at
+  0.5 or more, 64 of 100 were, mostly a subjective argument on one topic spilling onto its neighbors, or a topic
+  only mentioned. So the follow-up runs from 0.3 up and confirms or refutes.
+- **One specific question per topic, not a list of arguments:** listing each topic's arguments and classifying
+  them missed arguments, listed the court's own findings and changed between runs.
+- **Results:** with the follow-up, 43 of 46 appeals and 353 of 377 topics agreed with the reviewers' readings,
+  against 35 and 323 for `judgment_at_issue` and `judgment_grounds`, and 13 of 13 on the 14 appeals held out.
+
 **How these questions were chosen.** The grounds experiments (October 2026) tested the questions on the
 decision model before they were built, against a temporary 46-docket answer key. What they settled:
 - **One level question per kind,** not "at issue?" and "how far?" separately: the two gave the same answers.
@@ -281,6 +299,7 @@ decision model before they were built, against a temporary 46-docket answer key.
 |---|---|---|---|---|
 | G1 | Do the documents say what the appellant argued? (`arguments_stated`) | yes · no (G2 and G4 are "not stated" when the scan sees no arguments, or L7a finds none and no G2 follow-up finds a standard at issue) | Scan (Choice); confirmed by L7a | — |
 | G2 | For each of seven kinds of judgment standard, how far did the docket get with it? Kinds: character and fit (character of the area; scale, design or appearance; scenic effects) · historic · neighbor effects (nuisance; privacy, light, air) · traffic and services (traffic, access, street layout; schools, fire, municipal water and sewer) · water and environment (water supply, wastewater, stormwater, flooding, natural resources) · site design (landscaping, screening, buffers, open space, planned-development design criteria, only where argued about itself) · dimensional relief (variances and waivers) (`judgment_grounds`, `judgment_results`, `judgment_conditions`, `relief_kind`) | not at issue · raised only · taken up · decided, disputed · decided, not disputed · set aside → result (met · met with conditions · partly met · not met), whether the dispute was about a condition, and for dimensional relief which kind (statutory variance · bylaw waiver · planned-development modification) | Scan (Choice ×7); each kind with a 0.3 or higher chance of being at issue followed up by its own L8 conversation: the level, then the result if decided, then the condition if decided and disputed (otherwise not decided and no) | `judgment_central`, `judgment_at_issue`, `what_was_central` |
+| G5 | For each of the same seven topics, did a party make a subjective argument, and did the court rule on it? (`subjective_arguments`) | no · yes, not decided · yes, decided | Scan (Choice ×7); each topic with a 0.3 or higher chance of "yes" followed up by L8_<kind>_discretion, which confirms or refutes it | `discretion_at_issue`, `discretion_decided` |
 | G3 | For each of nine other kinds of question, how far did the docket get with it? Kinds: measurable rules (setbacks, height, lot size and frontage, density, parking) · allowed use and defined terms (including how a rule is measured, when that is disputed) · nonconforming uses and structures · municipal process (notice, hearing, completeness, defects in the town's decision) · who can appeal (standing, timeliness, jurisdiction) · earlier permits and approvals (vested rights, unappealed permits, repeat applications, compliance) · property rights (title, easements, covenants) · constitutional and equitable claims (vagueness, takings, fair housing, estoppel) · other permits (Act 250, state wastewater or stormwater) (`other_questions`) | the same six levels as G2 | Scan (Choice ×9); each kind with a 0.5 or higher chance of being at issue followed up by its own L9 step | `what_was_central` |
 | G4 | Did a party challenge a condition attached to the permit, arguing whether it should be imposed or how strict? (`conditions_challenged`, `conditions_challenged_by`, `conditions_outcome`) | yes · no → for each challenged condition (up to 5): what it requires, who challenged it, what the court did | Scan (Choice); confirmed by L7b, then L7c–e | — |
 
@@ -440,6 +459,7 @@ can't tell doesn't take a docket out of the study.
 | L8_…_result | grounds | that kind decided (disputed or not) | the court's result: met, met with conditions, partly met or not met | L8 for that kind |
 | L8_…_condition | grounds | that kind "decided, disputed" | whether the dispute was about a condition | L8_…_result |
 | L8_relief_kind | grounds | L8_relief at a level above "not at issue" | which kind of dimensional relief | L8_relief |
+| L8_<kind>_discretion | grounds | G5 for that topic at a 0.3 or higher chance of "yes" | G5 for that topic: whether an argument meets all three conditions (argued by a party in this appeal, about this topic, resting on a standard that calls for judgment), and whether the court ruled on it, quoted | — |
 | L9 per other kind of question | — | that G3 kind flagged (every docket that proceeds, arguments stated or not) | G3 for that kind: the question in one sentence, then its level | — |
 | L10 Review standard | review | — | the passage establishing how the court heard the appeal | — |
 | L11a Stay | stay | — | whether the court itself stayed the permit | — |
@@ -474,6 +494,8 @@ it was dismissed.
 | `appellant_mix` | Appellant mix, folding groups of neighbors into neighbors; the count is unknown when A1 is no. Representation counts each appellant once and covers the appellants L4b asked about (representation_of) | A1, `appellants`, `appellant_lawyers` |
 | `judgment_central` | A judgment standard was central: any kind of G2 at "decided, disputed" | G2 |
 | `judgment_at_issue` | A judgment standard was at issue: any kind of G2 above "not at issue" | G2 |
+| `discretion_at_issue` | A subjective argument was made: any topic of G5 at "yes", decided or not | G5 |
+| `discretion_decided` | A subjective argument was decided: any topic of G5 at "yes, decided" | G5 |
 | `what_was_central` | What was central: a judgment standard; other questions only (G3, no judgment standard at "decided, disputed"); or nothing | G2, G3 |
 
 ### Calls per docket

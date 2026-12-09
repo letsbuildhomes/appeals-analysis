@@ -168,6 +168,17 @@ GROUND_NOTES = [
 judgment_grounds = Field('judgment_grounds', topics.GROUNDS, label='Judgment standards: how far each got',
                          type=_per_group(OneOf(Q.LEVELS, not_stated=True)), scan=Q.G2, steps=L.GROUND_STEPS,
                          path='level', not_stated_if=NO_ARGUMENTS, notes=GROUND_NOTES)
+subjective_arguments = Field('subjective_arguments', topics.GROUNDS, label='Subjective arguments: whether made and decided',
+                             type=_per_group(OneOf(Q.G5.options, not_stated=True)), scan=Q.G5,
+                             steps=L.DISCRETION_CHECKS, path='discretion', not_stated_if=NO_ARGUMENTS,
+                             notes=['One item per topic, the same topics as the judgment standards.',
+                                    'A subjective argument is one a party made in this appeal, about this topic, '
+                                    'resting on a standard that calls for judgment (such as "undue", "compatible" '
+                                    'or "adequate") rather than a measurement, a definition, a state rule or permit, '
+                                    'or a question of law. Raising it counts, including in the Statement of '
+                                    'Questions or by appealing a denial that rested on it.',
+                                    'The follow-up\'s answer when it ran; the scan\'s answer for a topic the scan '
+                                    'judged unlikely.'])
 judgment_results = Field('judgment_results', topics.GROUNDS, label='Judgment standards: the court\'s result',
                          type=_per_group(OneOf(L.RESULTS, not_stated=True)), steps=L.GROUND_RESULTS, path='result',
                          vouched_by='level', vouchers=L.GROUND_STEPS, if_skipped='not decided', not_stated_if=NO_ARGUMENTS,
@@ -286,7 +297,7 @@ ALL = [proceeding, physical_change, housing_use, units_effect,
        units_added_under_appeal, housing_lots, permission_kinds,
        town_decision, town_decision_date, appellants_named, appellants, appellant_lawyers,
        units_added_town_approved,
-       arguments_stated, judgment_grounds, judgment_results, judgment_conditions, relief_kind, other_questions,
+       arguments_stated, judgment_grounds, subjective_arguments, judgment_results, judgment_conditions, relief_kind, other_questions,
        conditions_challenged, conditions_challenged_by, conditions_outcome,
        review_standard, final_decision, how_ended, court_result, dismissal_basis,
        final_decision_date, outcome_changed_later, latest_order_date,

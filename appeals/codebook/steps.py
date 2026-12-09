@@ -20,7 +20,7 @@ from appeals.codebook import gates as G
 from appeals.codebook import towns
 from appeals.codebook import topics
 from appeals.codebook.questions import (FURTHEST, GROUP_NAMES, GROUPS, JUDGMENT, LEVELS, NOT_STATED, OTHER_KINDS,
-                                       OTHER_LEVELS, OTHER_NAMES, K1, T1, G2, G3, G4, C1, C3, C4, C5, S1, S2, S3,
+                                       OTHER_LEVELS, OTHER_NAMES, K1, T1, G2, G3, G4, G5, C1, C3, C4, C5, S1, S2, S3,
                                        S4, U4, U5)
 from appeals.graph.expr import If, T
 from appeals.graph.expr import StepAnswer as A
@@ -558,6 +558,47 @@ L12b = Step('L12b', topics.STAY_DESIGN, title='The size or design change', when=
     returns=Record(description=Quoted(Text())))
 
 
+# For each topic the scan thinks may hold a subjective argument (G5), one check that confirms or refutes it. The
+# three conditions are the ways a topic is mentioned without such an argument being made: not argued by a party in
+# this appeal, about another topic, or resting on a clear rule.
+DISCRETION_CONDITIONS = _paragraphs(
+    'Is there an argument on this topic that meets all three of these conditions?',
+    'First, a party argued it in this appeal as a reason the project should be approved, denied or given conditions. '
+    'A passing mention, background facts, harm described only to show who may appeal, an argument made only in a side '
+    'motion such as a request to pause the permit, and a finding the court made while going through every criterion '
+    'with no party disputing it do not count. A town board\'s finding counts when a party relies on it. Raising it '
+    'counts, even if the court hasn\'t addressed it: a question in the Statement of Questions, or an applicant '
+    'appealing a denial that rested on it.',
+    'Second, it is about this topic. An argument about several topics counts for each of them.',
+    'Third, the standard the party relied on calls for judgment, such as whether an effect is "undue", a design '
+    '"compatible", a supply "adequate" or a hardship "unnecessary". It does not count when the party relied on a '
+    'measurement or list, a definition, a state rule or permit, or a question of law. It still counts when the party '
+    'relied on a standard like that and the court settled it with a single fact.',
+    'Answer "no" if no argument meets all three, and quote the passage that shows why, such as where the dispute turns '
+    'on a measurement or a state rule. Otherwise say whether the court ruled on it, and quote the passage where the '
+    'party makes the argument.')
+
+
+def _discretion_variants(key):
+    topic = f'Topic: {GROUPS[key]}.'
+    return {
+        'scan fairly confident': _paragraphs(
+            topic, f'The scan judged that a party made a subjective argument on this topic: "{{G5.{key}}}". {CONFIRM}',
+            DISCRETION_CONDITIONS),
+        'scan uncertain': _paragraphs(
+            topic, f'The scan was unsure whether a party made a subjective argument on this topic (if so, most likely '
+                   f'"{{G5.{key}}}"). Decide from the documents.',
+            DISCRETION_CONDITIONS)}
+
+
+DISCRETION_CHECKS = {key: Step(f'L8_{key}_discretion', topics.GROUNDS, title=f'Grounds: {GROUP_NAMES[key]}, subjective argument',
+    short_title=GROUP_NAMES[key], when=G.grounds, set_item=(G5, key),
+    only_if=G5.applies(key) >= T.check,
+    choose=If(G5.applies(key) >= T.sure, 'scan fairly confident', 'scan uncertain'),
+    variants=_discretion_variants(key),
+    returns=Record(discretion=Quoted(OneOf(G5.options, not_stated=False))))
+    for key in GROUPS}
+
 ORDER = [L1a, L1b, L1c, L1d,
          L2a, L2b,
          L3a, L3b, L3c, *KINDS.values(),
@@ -566,6 +607,6 @@ ORDER = [L1a, L1b, L1c, L1d,
          L6a, L6b, L6c, L6d, L6e, L6f, L6g,
          L7a, L7b, L7c, L7d, L7e,
          *(s for k in GROUND_STEPS for s in (GROUND_STEPS[k], GROUND_RESULTS[k], GROUND_CONDITIONS[k])),
-         L8_relief_kind, *OTHER_STEPS.values(),
+         L8_relief_kind, *DISCRETION_CHECKS.values(), *OTHER_STEPS.values(),
          L10,
          L11a, L11b, L12a, L12b]

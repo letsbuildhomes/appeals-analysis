@@ -252,6 +252,40 @@ JUDGMENT_AT_ISSUE = Derive('judgment_at_issue', topics.GROUNDS, label='A judgmen
                                   'aside. Broader than central (judgment_central).'])
 
 
+REACHED = {'yes, decided': 'decided', 'yes, not decided': 'not decided'}
+
+
+def _subjective_by_topic(v):
+    """Per topic: "decided", "not decided" or "none". None when the arguments are not known."""
+    answers = v['subjective_arguments']
+    if not isinstance(answers, dict):
+        return None
+    return {key: REACHED.get(a, 'none') for key, a in answers.items() if a not in (None, NOT_STATED)} or None
+
+
+def discretion_at_issue(v):
+    topics_ = _subjective_by_topic(v)
+    if topics_ is None:
+        return NOT_STATED
+    return 'yes' if any(t != 'none' for t in topics_.values()) else 'no'
+
+
+def discretion_decided(v):
+    topics_ = _subjective_by_topic(v)
+    if topics_ is None:
+        return NOT_STATED
+    return 'yes' if 'decided' in topics_.values() else 'no'
+
+
+DISCRETION_AT_ISSUE = Derive('discretion_at_issue', topics.GROUNDS, label='A subjective argument was made',
+                             type=YesNo(not_stated=True), inputs=[F.subjective_arguments], fn=discretion_at_issue,
+                             notes=['Any topic in subjective_arguments with such an argument, whether or not the court '
+                                    'ruled on it.'])
+DISCRETION_DECIDED = Derive('discretion_decided', topics.GROUNDS, label='A subjective argument was decided',
+                            type=YesNo(not_stated=True), inputs=[F.subjective_arguments], fn=discretion_decided,
+                            notes=['Any topic in subjective_arguments where the court ruled on such an argument.'])
+
+
 def what_was_central(v):
     judgment, other = v['judgment_grounds'], v['other_questions']
     if judgment != NOT_STATED and 'decided, disputed' in judgment.values():
@@ -273,4 +307,5 @@ WHAT_WAS_CENTRAL = Derive('what_was_central', topics.GROUNDS, label='What was ce
                                  'When the documents don\'t say what the appellant argued, "other questions only" can still be '
                                  'known (an appeal dismissed as untimely, say); otherwise it is "not stated".'])
 
-ALL = [IN_SCOPE, UNITS_VS_TOWN, UNITS_VS_APPLICATION, COURT_CHANGED_OUTCOME, UNIT_CHANGE, DURATION, LAST_PERMISSION, APPELLANT_MIX, JUDGMENT_CENTRAL, JUDGMENT_AT_ISSUE, WHAT_WAS_CENTRAL]
+ALL = [IN_SCOPE, UNITS_VS_TOWN, UNITS_VS_APPLICATION, COURT_CHANGED_OUTCOME, UNIT_CHANGE, DURATION, LAST_PERMISSION, APPELLANT_MIX, JUDGMENT_CENTRAL, JUDGMENT_AT_ISSUE, WHAT_WAS_CENTRAL,
+       DISCRETION_AT_ISSUE, DISCRETION_DECIDED]
