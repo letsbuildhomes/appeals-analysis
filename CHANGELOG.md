@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.0.4 (2026-12-14): the court's case index, durations as ranges, and better unit counts
+
+- Breaking: `duration_days` and the `duration_start_*` and `duration_end_*` columns are gone. Each duration is now
+  a range, `duration_days_min` to `duration_days_max`, with `duration_kind` set to exact, between, at least, at most
+  or unknown. Compute medians from both bounds rather than leaving out durations that aren't exact.
+- The court's own case index, which covers cases filed from 2010 through 2025, now gives each appeal its filing date
+  (`court_filed`), closing date (`court_closed`) and whether it closed after a trial (`court_closure`).
+  `end_date_vs_court` flags appeals whose first final decision and closing date differ by more than a week.
+- A new `court_cases` table lists every case in the index, including the many that left no published decision, so
+  the appeals in this data can be compared with those it misses.
+- Durations use every date the records give. A date known only to the month or year gives a range instead of being
+  rounded to one side, and the court's closing date bounds the end. A final decision dated more than six months
+  after the court closed the case is not taken as the end, and a judge's signature dated a year before the decision
+  was posted is read as a misprinted year.
+- A project's stated size, such as "a planned 29-unit residential development", is now its count of units added,
+  and one house named without a number is 1. A permission that only creates lots adds 0 units. About 20 more appeals
+  have the right proposed count.
+- "The appeal covers only part" now means some of the proposed units, lots or phases are outside the dispute. 10
+  appeals are marked partial instead of 60, so the town's and the court's unit counts cover the whole project for the
+  appeals that only challenged some conditions or issues.
+- Quotes that differ from the decision only in footnote markers, spacing or the cited page now count. Answers on 34
+  appeals that had fallen back to "not stated" or an unchecked guess now come from the decisions.
+
 ## v0.0.3 (2026-12-14): subjective arguments, and fixes to scope, endings and stays
 
 - A new topic, subjective arguments: for each of seven topics, whether a party argued a standard that calls for

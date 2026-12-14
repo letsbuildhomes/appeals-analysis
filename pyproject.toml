@@ -1,6 +1,6 @@
 [project]
 name = "appeals"
-version = "0.0.3"
+version = "0.0.4"
 description = "Vermont municipal housing appeals: court decisions to research rows"
 readme = "README.md"
 requires-python = ">=3.12"
