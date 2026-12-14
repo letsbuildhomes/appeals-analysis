@@ -438,10 +438,12 @@ def test_a_step_confirms_the_scan_questions_it_states_or_reads():
     assert confirms['L7b'] == ['G4'] and confirms['L3b'] == []
 
 
-def test_prompts_are_paragraphs_without_line_wrapping():
+def test_prompts_are_paragraphs_or_lists_without_line_wrapping():
+    # A line break inside a paragraph is allowed only to start a list item ("- "), so wrapped text still fails.
     pipeline = build(THRESHOLDS)
     for text in [pipeline.base.framing, *(t for s in pipeline.steps for t in s.templates().values())]:
-        assert all('\n' not in paragraph for paragraph in text.split('\n\n')), text[:60]
+        for paragraph in text.split('\n\n'):
+            assert all(line.startswith('- ') for line in paragraph.split('\n')[1:]), paragraph[:60]
 
 
 def test_the_answer_instructions_say_what_each_option_means():

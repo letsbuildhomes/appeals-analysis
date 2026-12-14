@@ -78,10 +78,20 @@ units_added_proposed = Field('units_added_proposed', topics.UNITS, label='Units 
                              notes=['Units an earlier permit already approved and the project keeps unchanged are not '
                                     'counted, built or not: a revision of an approved development counts only the units '
                                     'it changes.',
+                                    'A stated project size, such as "a 40-unit apartment building", is the count unless '
+                                    'the documents say some of those units already exist or were approved earlier.',
+                                    'One house, dwelling or apartment named without a number is 1.',
                                     '0 when the documents show the project creates no units, such as a subdivision that '
-                                    'only creates lots; "not stated" when they don\'t let you tell.'])
+                                    'only creates lots, even with houses planned on the lots or one already on the land; '
+                                    '"not stated" when they say some units already exist or were '
+                                    'approved earlier but not how many are new, or don\'t let you tell.'])
 appeal_partial = Field('appeal_partial', topics.UNITS, label='Appeal covers only part', type=_choice(Q.U2),
-                       scan=Q.U2, step=L.L6b, path='partial')
+                       scan=Q.U2, step=L.L6b, path='partial',
+                       notes=['"yes" when the appeal leaves some of the application\'s units, lots or phases out, so '
+                              'the municipality\'s decision on those stands, such as an appeal of one phase of a '
+                              'decision on several phases or on a master plan and a phase. An appeal of only some '
+                              'conditions, issues or variances, or of a procedural step, covers the whole application, '
+                              'and so does an application only for one phase of a larger project.'])
 units_added_under_appeal = Field('units_added_under_appeal', topics.UNITS, label='Units added: under appeal',
                                  type=Count(), step=L.L6c, path='under_appeal')
 housing_lots = Field('housing_lots', topics.UNITS, label='New housing lots', type=Count(),

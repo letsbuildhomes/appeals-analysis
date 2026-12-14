@@ -264,12 +264,29 @@ L5f = Step('L5f', topics.COURT, title='Date of the latest order', after=L5a, onl
 
 # What to count, said as what it is: otherwise the step follows any number a decision states, such as the houses
 # a subdivision is expected to bring, or a property's total.
-UNITS_ADDED = ('Count the new dwelling units this permission would allow to be built: units beyond those that already '
-               'exist or that an earlier permit approved, built or not. A unit that replaces one removed counts as '
-               'one. A subdivision that creates lots, with the houses left to later permits, adds 0 units, even when '
-               'the decision expects houses on the lots. When the documents give only a total for the property or '
-               'development and don\'t say how many units already exist, the answer is "not stated". Never derive a '
-               'number of units from lots or bedrooms.')
+UNITS_ADDED = '\n'.join([
+    'Count only new dwelling units.',
+    '- A unit is new if it does not exist yet and no earlier permit approved it.',
+    '- A unit that replaces a removed unit counts as one new unit.',
+    '- If the permission only creates lots, the answer is 0, even if houses are planned on the lots or one already '
+    'stands on the land.',
+    '- One house, dwelling or apartment named without a number counts as 1.',
+    '- If the documents give the project\'s size, such as "a 40-unit apartment building", use that number, unless '
+    'they say some of those units already exist or were approved earlier.',
+    '- If the documents say some units already exist or were approved earlier, but don\'t say how many are new, '
+    'answer "not stated".',
+    '- Don\'t work out units from lots or bedrooms.'])
+
+# What "only part" means: some units, lots or phases are outside the appeal. An appeal of some conditions or issues
+# is about the whole application, so the counts that follow cover all of it.
+PART_DEFINED = '\n'.join([
+    '- Answer "yes" only if the appeal leaves some of the application\'s units, lots or phases out, so the '
+    'municipality\'s decision on those stands.',
+    '- Answer "no" if the appeal is about the whole application. This includes an appeal of only some conditions, '
+    'issues or variances, or of a procedural step.',
+    '- If the municipality decided on several phases, or on a master plan and a phase, and the appeal disputes only '
+    'some of them, answer "yes".',
+    '- If the application was only for one phase of a larger project, that phase is the whole application.'])
 
 L6a = Step('L6a', topics.UNITS, title='Units added: proposed', when=G.counts,
     prompt=_paragraphs('{U1}', 'How many new dwelling units would the project add, as the application proposed it?',
@@ -277,7 +294,7 @@ L6a = Step('L6a', topics.UNITS, title='Units added: proposed', when=G.counts,
     returns=Record(proposed=Quoted(Count())))
 
 L6b = Step('L6b', topics.UNITS, title='Appeal covers only part', when=G.counts, after=L6a,
-    prompt=_paragraphs('{U2}', QUOTE_IT),
+    prompt=_paragraphs('{U2}', PART_DEFINED, QUOTE_IT),
     returns=Record(partial=_yes_none()))
 
 L6c = Step('L6c', topics.UNITS, title='Units added: under appeal', when=G.counts, after=L6b,

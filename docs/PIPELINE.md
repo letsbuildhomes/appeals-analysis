@@ -363,6 +363,24 @@ the dockets where the two differ by more than a week.
 | `units_added_town_approved` | How many new dwelling units did the municipality approve? | count · not stated | L6e (LLM value) | `unit_change` |
 | `units_added_court_approved` | How many new dwelling units did the court approve? | count · not stated | L6f (LLM value) | `unit_change` |
 
+The four unit counts (L6a, L6c, L6e, L6f) share one list of counting rules.
+A unit is new if it does not exist yet and no earlier permit approved it. A
+permission that only creates lots adds 0, even if houses are planned on the
+lots or one already stands on the land. One house, dwelling or apartment named
+without a number is 1. A stated project size, such as "a 40-unit apartment building", is the count,
+unless the documents say some of those units already exist or were approved
+earlier. The count is "not stated" when the documents say that, but not how
+many units are new.
+
+An appeal covers only part (L6b) when it leaves some of the application's
+units, lots or phases out, so the municipality's decision on those stands. An
+appeal that disputes one phase of a decision on several phases, or on a master
+plan and a phase, covers only part. An appeal of only some conditions, issues
+or variances, or of a procedural step, covers the whole application, and an
+application only for one phase of a larger project is a whole application.
+When only part is under appeal, the town's and the court's counts cover that
+part.
+
 ### Stay and design change
 
 | ID | Question | Answers | Asked by | Feeds |
