@@ -62,7 +62,12 @@ passage. `case.css` adds the appeal pages in the same terms.
   number in lower case with spaces as hyphens, though the plain number works
   too. It shows the case at a glance (the town's decision, the appeal, the
   court's result, how long it took, new homes), every fact grouped by topic
-  with its meaning, a timeline, the documents and linked cases. Each fact's
+  with its meaning, a timeline, the documents and linked cases. The timeline
+  draws the duration on a calendar: solid where the dates are certain, striped
+  where they only allow a range, with the dates around it marked, a legend of
+  only the marks it uses, and a caption saying where each end comes from
+  (`span` in the page data, from `view.py`; drawn by `case.js` at the width it
+  gets, so it reads on a phone). Each fact's
   quotes open beside the page in a reader that shows the document's text at
   the quote's page with the passage highlighted, and links to the court's PDF
   at that page. `appeals/release/view.py` builds the page from the release's

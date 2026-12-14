@@ -29,9 +29,6 @@
 .figure + .figure { padding-left: 1.5rem; border-left: 1px solid var(--rule); }
 .figure-value { margin: 0; font: 600 1.25rem/1.3 var(--serif); }
 .figure .beat-sub { margin-left: 0; }
-.span-bar { display: block; height: 4px; background: var(--rule-soft); margin-top: .7rem; max-width: 16rem; }
-.span-bar i { display: block; height: 100%; width: var(--w); background: var(--accent); }
-.span-bar.open i { background: linear-gradient(90deg, var(--accent) 75%, rgba(30, 90, 67, .15)); }
 .units { display: flex; align-items: flex-end; gap: .55rem; flex-wrap: wrap; }
 .unit { display: grid; font-size: .78rem; color: var(--muted); line-height: 1.3; }
 .unit b { font: 600 1.5rem/1.1 var(--serif); color: var(--ink); }
@@ -182,6 +179,61 @@
 .notfound { padding: 4rem 0; max-width: 40rem; }
 .find { display: grid; gap: .3rem; margin-top: 1.5rem; }
 .find div { display: flex; gap: .5rem; }
+
+/* The duration on a calendar: the small strip in "How long it took" and the chart at the top of the Timeline. */
+.span-mini { margin-top: .6rem; max-width: 18rem; }
+.span-mini-dates { margin: .3rem 0 0; font-size: .85rem; color: var(--muted); }
+.span-mini-dates a { color: var(--accent); }
+.span-chart { width: 100%; }
+.span-chart svg { display: block; overflow: visible; }
+.span-figure { margin: 0 0 1.75rem; padding: 1rem 1rem .9rem; background: var(--surface); border: 1px solid var(--rule-soft); border-radius: var(--r); }
+.span-figure figcaption { margin-top: .4rem; }
+.span-legend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: 0 0 .45rem; font-size: .76rem; line-height: 1.3; color: var(--muted); }
+.span-legend span { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.span-caption { margin: 0; font-size: .95rem; line-height: 1.5; color: var(--ink-2); max-width: 46rem; }
+.span-list-title { margin: 0 0 .6rem; font: 600 .78rem/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+.span-svg text { font-family: var(--sans); }
+.span-svg .grid, .span-mini-svg .grid { stroke: var(--rule-soft); stroke-width: 1; }
+.span-svg .axis, .span-mini-svg .axis { stroke: var(--rule); stroke-width: 2; }
+.span-svg .year { font-size: 11px; fill: var(--muted); text-anchor: middle; }
+.band-solid { fill: var(--accent); }
+.band-range { fill: url(#span-hatch); }
+.band-open { fill: url(#span-fade); }
+.hatch-bg { fill: var(--accent-tint); }
+.hatch-line { stroke: var(--accent); stroke-width: 2.2; }
+.fade-a { stop-color: var(--accent); stop-opacity: .55; }
+.fade-b { stop-color: var(--accent); stop-opacity: 0; }
+.span-svg .open-note { font-size: 11px; font-weight: 600; fill: var(--accent); }
+.span-svg .mark-label { font-size: 11.5px; font-weight: 600; fill: var(--accent); }
+.span-svg .label-context { fill: var(--muted); }
+.span-svg .label-closed { fill: var(--ink); }
+.span-svg .label-not_end { fill: var(--red); }
+.span-svg .leader { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 2; }
+.span-svg .leader-context { stroke: var(--muted); }
+.span-svg .leader-closed { stroke: var(--ink); }
+.span-svg .leader-not_end { stroke: var(--red); }
+.mark-start, .mark-end { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+path.mark-start { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.mark-open { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.mark-context { fill: var(--muted); stroke: var(--surface); stroke-width: 1.5; }
+.mark-closed { fill: var(--surface); stroke: var(--ink); stroke-width: 2; }
+.mark-not-end { stroke: var(--red); stroke-width: 2.2; }
+.span-svg .posted { fill: var(--muted); }
+.span-svg .rail-label { font-size: 10.5px; fill: var(--muted); }
+
+.key { display: inline-block; flex: none; }
+.key-solid, .key-range, .key-open { width: 1.1rem; height: .5rem; }
+.key-solid { background: var(--accent); }
+.key-range { background: repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--accent-tint) 2px 5px); }
+.key-open { background: linear-gradient(90deg, rgba(8, 76, 66, .55), rgba(8, 76, 66, 0)); }
+.key-start, .key-end, .key-context, .key-ring { width: .6rem; height: .6rem; border-radius: 50%; }
+.key-start, .key-end { background: var(--ink); }
+.key-context { background: var(--muted); }
+.key-ring { box-sizing: border-box; border: 2px solid var(--accent); background: var(--surface); }
+.key-closed { width: .5rem; height: .5rem; border: 2px solid var(--ink); transform: rotate(45deg); margin: 0 .1rem; }
+.key-not_end { width: .7rem; height: .7rem; background: linear-gradient(45deg, transparent 42%, var(--red) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--red) 42% 58%, transparent 58%); }
+.key-posted { width: 3px; height: .75rem; background: var(--muted); border-radius: 1px; }
 
 @media (max-width: 60rem) {
   .case-body { grid-template-columns: minmax(0, 1fr); }

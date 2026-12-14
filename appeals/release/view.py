@@ -3,10 +3,12 @@ passages of the decisions behind it.
 
 Like the rest of the release code this reads the release's data dictionary
 rather than naming fields, so a new field shows up on the page by itself. The
-exceptions are presentation only: HEADLINE picks the few facts shown first,
-and duration and unit changes, whose columns only make sense together, are
-written out as sentences when they are present.
+exceptions are presentation only: HEADLINE picks the few facts shown first;
+duration and unit changes, whose columns only make sense together, are
+written out as sentences when they are present; and the duration is drawn on
+a calendar with the dates around it (`span`).
 """
+from datetime import date
 import re
 
 from appeals.graph.values import NOT_STATED
@@ -166,6 +168,89 @@ def _duration(d, answers):
     if meaning:
         out['meaning'] = _plain(meaning)
     return out
+
+
+def _day(value):
+    text = str(value or '')[:10]
+    return date.fromisoformat(text) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', text) else None
+
+
+def _years_between(a, b):
+    n = (b - a).days / 365.25
+    return 'a year' if n < 1.5 else f'{round(n)} years'
+
+
+def _span(answers, documents):
+    """The duration on a calendar: the years it covers, the band (each end's earliest and latest day), the dates
+    marked on it with their role, the rulings posted, and a caption saying where each end comes from. The page draws
+    it; None when the duration is unknown or the release has no range ends."""
+    kind = answers.get('duration_kind')
+    s_e, s_l, e_e, e_l = (_day(answers.get(f'duration_{k}')) for k in
+                          ('start_earliest', 'start_latest', 'end_earliest', 'end_latest'))
+    if kind in (None, 'unknown') or not s_l or not (e_e or e_l):
+        return None
+    start_from, end_late_from = answers.get('duration_start_earliest_from'), answers.get('duration_end_latest_from')
+    town, decision, order, closed = (_day(answers.get(k)) for k in
+                                     ('town_decision_date', 'final_decision_date', 'latest_order_date', 'court_closed'))
+    posted = sorted(p for p in (_day(d.get('posted')) for d in documents) if p)
+
+    marks = []
+    if town:
+        at_town = start_from == 'town_decision_date'
+        marks.append({'date': town, 'label': "Town's decision", 'role': 'start' if at_town else 'context'})
+    if start_from in ('court_filed', 'filing_date'):
+        marks.append({'date': s_e, 'label': 'Appeal filed', 'role': 'start'})
+    elif start_from != 'town_decision_date' and s_e:
+        marks.append({'date': s_e, 'to': s_l, 'label': f'Filed in {MONTHS[s_e.month - 1]} {s_e.year}', 'role': 'start'})
+    if decision:
+        marks.append({'date': decision, **({'label': 'Ruling dated after the case closed', 'role': 'not_end'}
+                                           if kind == 'at most' else {'label': 'First final decision', 'role': 'end'})})
+    elif order:
+        marks.append({'date': order, 'label': 'Last published ruling', 'role': 'open'})
+    if closed:
+        marks.append({'date': closed, 'label': 'Court closed the case', 'role': 'closed'})
+
+    points = [d for d in [s_e, s_l, e_e, e_l, *posted, *(m['date'] for m in marks)] if d]
+    first, last = min(points).year, max(points).year + 1 + (kind == 'at least')
+
+    if start_from == 'town_decision_date':
+        start = f"Counted from the town's decision on {say_date(s_e.isoformat())}, since the rulings don't say when the appeal was filed"
+    elif s_e == s_l:
+        start = f'Filed on {say_date(s_l.isoformat())}' + (" (the court's case index)" if start_from == 'court_filed' else '')
+    elif s_e:
+        start = (f'Filed sometime in {MONTHS[s_e.month - 1]} {s_e.year} (the docket number gives the month, not the '
+                 'day)')
+    else:
+        start = f'Filed by {say_date(s_l.isoformat())}'
+    if kind == 'at most' and decision and closed:
+        caption = (f"{start}. The ruling dated {say_date(decision.isoformat())} came {_years_between(closed, decision)} "
+                   f"after the court closed the case on {say_date(closed.isoformat())}, so it can't be the decision "
+                   f"that ended it. The case ended no later than {say_date(closed.isoformat())}.")
+    else:
+        if e_e and e_e == e_l:
+            end = f'it ended at the first final decision, on {say_date(e_e.isoformat())}'
+        elif e_e and e_l and end_late_from == 'court_closed':
+            end = (f'no final decision was published, so it ended sometime between the last published ruling '
+                   f'({say_date(e_e.isoformat())}) and the day the court closed the case ({say_date(e_l.isoformat())})')
+        elif e_e and e_l:
+            end = f"the first final decision came in {MONTHS[e_e.month - 1]} {e_e.year}; the day isn't stated"
+        elif e_l:
+            end = f'it ended no later than {say_date(e_l.isoformat())}'
+        else:
+            end = (f'no final decision was published, and the case was still open at the last published ruling, on '
+                   f'{say_date(e_e.isoformat())}')
+            if s_l.year < 2010:
+                end += ". The court's case index starts in 2010, so it can't say when the case closed"
+        caption = f'{start}; {end}.'
+    if answers.get('end_date_vs_court') == 'court later' and closed:
+        caption += (f' The court kept the case open until {say_date(closed.isoformat())}, such as for an appeal to the '
+                    "Supreme Court. That time isn't counted.")
+
+    iso = lambda d: d.isoformat() if d else None  # noqa: E731
+    return {'axis': [f'{first}-01-01', f'{last}-01-01'],
+            'band': {'kind': kind, 'start': [iso(s_e), iso(s_l)], 'end': [iso(e_e), iso(e_l)]},
+            'marks': [{**m, 'date': iso(m['date']), 'to': iso(m.get('to'))} for m in marks],
+            'posted': [iso(p) for p in posted], 'caption': caption}
 
 
 def _unit_change(answers):
@@ -339,6 +424,7 @@ def docket_page(release, number, current_id=None, base_url=''):
     out = {**head, 'found': True, 'docket': entry['docket'], 'slug': docket_slug(entry['docket']),
            'in_scope': entry['in_scope'], 'note': entry.get('note'), 'title': title,
            'headline': headline, 'sections': sections, 'timeline': _timeline(d, answers, documents),
+           'span': _span(answers, documents),
            'documents': documents,
            'linked': [{**link, 'slug': docket_slug(link['linked_docket'])} for link in entry['linked_dockets']]}
     if base_url:
@@ -347,7 +433,8 @@ def docket_page(release, number, current_id=None, base_url=''):
 
 
 def _timeline(d, answers, documents):
-    """The dated events, oldest first: each dated fact, and each document as it was posted."""
+    """The dated events, oldest first: each dated fact, and each document as it was posted. Facts on the same day
+    share a row, and the docket number's month or year is left out when the filing day is known."""
     events = []
     for field, columns in d.fields.items():
         main = next((c for c in columns if c['name'] == field), None)
@@ -361,7 +448,21 @@ def _timeline(d, answers, documents):
             events.append({'date': str(doc['posted']), 'precision': 'day', 'say': say_date(doc['posted']),
                            'label': f'Document {doc["document"]} posted', 'kind': 'document',
                            'document': doc['document']})
-    return sorted(events, key=lambda e: (e['date'], e['kind'] != 'fact'))
+    events.sort(key=lambda e: (e['date'], e['kind'] != 'fact'))
+    filed_on_a_day = any(e['kind'] == 'fact' and e['precision'] == 'day' and e['label'].startswith('Filing date')
+                         for e in events)
+    rows = []
+    for e in events:                 # one row per day: facts on the same day are joined
+        if filed_on_a_day and e['label'].startswith('Filing month or year'):
+            continue
+        same = next((r for r in rows if r['date'] == e['date'] and r['kind'] == e['kind'] == 'fact'), None)
+        if same and {same['label'], e['label']} == {d.label('filing_date'), d.label('court_filed')}:
+            same['label'] = "Appeal filed (the rulings and the court's index agree)"
+        elif same:
+            same['label'] += f' · {e["label"]}'
+        else:
+            rows.append(e)
+    return rows
 
 
 def appeals_list(release):

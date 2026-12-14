@@ -334,6 +334,50 @@ def test_each_kind_of_duration_reads_as_a_sentence():
     assert at_most['detail'].endswith('to no later than February 8, 2017 (court closed).')
 
 
+def _span_answers(**changes):
+    answers = {'duration_kind': 'between', 'duration_start_earliest': '2025-10-07', 'duration_start_latest': '2025-10-07',
+               'duration_start_earliest_from': 'court_filed', 'duration_end_earliest': '2026-04-02',
+               'duration_end_latest': '2026-04-22', 'duration_end_latest_from': 'court_closed',
+               'latest_order_date': '2026-04-02', 'court_closed': '2026-04-22'}
+    return {**answers, **changes}
+
+
+def test_the_duration_is_drawn_on_a_calendar_with_where_each_end_comes_from():
+    from appeals.release.view import _span
+    span = _span(_span_answers(), [{'posted': '2026-04-02'}])
+    assert span['axis'] == ['2025-01-01', '2027-01-01'] and span['posted'] == ['2026-04-02']
+    assert span['band'] == {'kind': 'between', 'start': ['2025-10-07', '2025-10-07'], 'end': ['2026-04-02', '2026-04-22']}
+    assert [(m['label'], m['role']) for m in span['marks']] == [
+        ('Appeal filed', 'start'), ('Last published ruling', 'open'), ('Court closed the case', 'closed')]
+    assert span['caption'].startswith("Filed on October 7, 2025 (the court's case index); no final decision was "
+                                      'published, so it ended sometime between the last published ruling (April 2, 2026)')
+
+    month = _span(_span_answers(duration_kind='exact', duration_start_earliest='2004-07-01',
+                                duration_start_latest='2004-07-31', duration_start_earliest_from='docket_filing',
+                                duration_end_earliest='2007-07-18', duration_end_latest='2007-07-18',
+                                final_decision_date='2007-07-18', latest_order_date=None, court_closed=None), [])
+    assert month['marks'][0] == {'date': '2004-07-01', 'to': '2004-07-31', 'label': 'Filed in July 2004', 'role': 'start'}
+    assert month['caption'] == ('Filed sometime in July 2004 (the docket number gives the month, not the day); it '
+                                'ended at the first final decision, on July 18, 2007.')
+
+    late = _span(_span_answers(duration_kind='at most', duration_start_earliest='2016-10-11',
+                               duration_start_latest='2016-10-11', duration_end_earliest=None,
+                               duration_end_latest='2017-02-08', final_decision_date='2024-10-15',
+                               latest_order_date=None, court_closed='2017-02-08'), [])
+    assert ('Ruling dated after the case closed', 'not_end') in [(m['label'], m['role']) for m in late['marks']]
+    assert "came 8 years after the court closed the case on February 8, 2017" in late['caption']
+
+    open_end = _span(_span_answers(duration_kind='at least', duration_start_earliest='1999-05-21',
+                                   duration_start_latest='1999-05-21', duration_start_earliest_from='town_decision_date',
+                                   town_decision_date='1999-05-21', duration_end_latest=None,
+                                   duration_end_latest_from=None, duration_end_earliest='2001-07-27',
+                                   latest_order_date='2001-07-27', court_closed=None), [])
+    assert open_end['axis'] == ['1999-01-01', '2003-01-01']                  # a year of room for the open end
+    assert open_end['marks'][0]['role'] == 'start' and "index starts in 2010" in open_end['caption']
+    assert _span(_span_answers(duration_kind='unknown'), []) is None
+    assert _span({'duration_kind': 'exact', 'duration_days': 100}, []) is None   # a release before range ends
+
+
 def test_a_release_is_built_on_a_day_in_vermont():
     assert read.built_on('2026-10-19T03:30:00+00:00') == 'October 18, 2026'
     assert read.built_on('2026-10-19T05:51:52+00:00') == 'October 19, 2026'

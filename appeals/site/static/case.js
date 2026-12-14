@@ -25,6 +25,135 @@ const docs = Object.fromEntries((data.documents || []).map((d) => [d.document, d
 const caseName = (title) => String(title || '').split(/\s+-\s+/)[0];
 const docKind = (title) => (/\s+-\s+/.test(title || '') ? title.split(/\s+-\s+/).slice(1).join(' - ') : title);
 
+// ---- the duration on a calendar ----------------------------------------------------------------------
+// data.span (from the server): the years it covers, the band (each end's earliest and latest day), the dates
+// marked on it with their role, the rulings posted, and a caption. Charts are drawn at the width they get, so
+// their text stays the page's size on a phone.
+
+const DAY_MS = 86400000;
+const at = (iso) => Date.parse(`${iso}T00:00:00Z`);
+const shortDate = (iso) => new Date(at(iso)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
+const ROLE_TEXT = {
+  start: 'Start or end', end: 'Start or end', open: 'Still open', closed: 'Court closed it', context: 'Other date',
+  not_end: 'Not the end',
+};
+
+function scale(span, width, pad) {
+  const [a, b] = span.axis.map(at);
+  return (iso) => pad + ((at(iso) - a) / (b - a)) * (width - 2 * pad);
+}
+
+function bandParts(span, x, y, h) {
+  const { kind, start, end } = span.band;
+  const out = [];
+  const rect = (from, to, cls) => out.push(`<rect class="${cls}" x="${x(from).toFixed(1)}" y="${y}" width="${Math.max(x(to) - x(from), 2).toFixed(1)}" height="${h}"/>`);
+  if (start[0] && start[1] && start[0] !== start[1]) rect(start[0], start[1], 'band-range');
+  if (kind === 'at most') rect(start[1], end[1], 'band-range');
+  else if (end[0]) rect(start[1], end[0], 'band-solid');
+  if (end[0] && end[1] && end[0] !== end[1]) rect(end[0], end[1], 'band-range');
+  if (kind === 'at least') {
+    const stop = new Date(at(span.axis[1]) - DAY_MS).toISOString().slice(0, 10);
+    rect(end[0], stop, 'band-open');
+  }
+  return out.join('');
+}
+
+function markShape(m, x, cy) {
+  const mx = x(m.date).toFixed(1);
+  if (m.to) return `<path class="mark-start" d="M${x(m.date).toFixed(1)},${cy - 10} v-3 H${x(m.to).toFixed(1)} v3"/>`;
+  if (m.role === 'closed') return `<rect class="mark-closed" x="${mx - 4.5}" y="${cy - 4.5}" width="9" height="9" transform="rotate(45 ${mx} ${cy})"/>`;
+  if (m.role === 'not_end') return `<path class="mark-not-end" d="M${mx - 4.5},${cy - 4.5} l9,9 m0,-9 l-9,9"/>`;
+  return `<circle class="mark-${m.role}" cx="${mx}" cy="${cy}" r="${m.role === 'open' ? 5 : 5.5}"/>`;
+}
+
+function spanSvg(span, width) {
+  const pad = 10, bandY = 86, bandH = 14, cy = bandY + bandH / 2, x = scale(span, width, pad);
+  const parts = [];
+  const [y0, y1] = span.axis.map((d) => Number(d.slice(0, 4)));
+  const yearWidth = (width - 2 * pad) / (y1 - y0);
+  const every = yearWidth > 34 ? 1 : yearWidth > 17 ? 2 : 5;
+  for (let y = y0; y <= y1; y++) {
+    const gx = x(`${y}-01-01`);
+    parts.push(`<line class="grid" x1="${gx}" y1="12" x2="${gx}" y2="134"/>`);
+    if (y < y1 && (y - y0) % every === 0) parts.push(`<text class="year" x="${gx + yearWidth / 2}" y="152">${y}</text>`);
+  }
+  parts.push(`<line class="axis" x1="${pad}" y1="${cy}" x2="${width - pad}" y2="${cy}"/>`);
+  parts.push(bandParts(span, x, bandY, bandH));
+  if (span.band.kind === 'at least') {
+    parts.push(`<text class="open-note" x="${x(span.band.end[0]) + 8}" y="${bandY + 11}">no end found →</text>`);
+  }
+  // Each label takes the lowest of three rows where it doesn't overlap a label already placed.
+  const rows = [[], [], []], rowY = [64, 44, 24];
+  const marks = [...span.marks].sort((a, b) => at(a.date) - at(b.date));
+  for (const m of marks) {
+    const mx = m.to ? (x(m.date) + x(m.to)) / 2 : x(m.date);
+    const w = m.label.length * 6.3 + 10;
+    const anchor = mx - w / 2 < pad ? 'start' : mx + w / 2 > width - pad ? 'end' : 'middle';
+    const left = anchor === 'start' ? mx : anchor === 'end' ? mx - w : mx - w / 2;
+    let row = rows.findIndex((r) => r.every(([l, rr]) => left + w < l || left > rr));
+    if (row < 0) row = rows.length - 1;
+    rows[row].push([left, left + w]);
+    const ly = rowY[row];
+    parts.push(`<line class="leader leader-${m.role}" x1="${mx}" y1="${ly + 4}" x2="${mx}" y2="${bandY - 3}"/>`);
+    parts.push(`<text class="mark-label label-${m.role}" x="${mx}" y="${ly}" text-anchor="${anchor}">${esc(m.label)}</text>`);
+    parts.push(markShape(m, x, cy));
+  }
+  parts.push(`<text class="rail-label" x="${pad}" y="128">Rulings posted</text>`);
+  for (const p of span.posted) parts.push(`<rect class="posted" x="${(x(p) - 1.5).toFixed(1)}" y="112" width="3" height="12" rx="1"/>`);
+  return `<svg class="span-svg" viewBox="0 0 ${width} 158" width="${width}" height="158" role="img"
+    aria-label="${esc(span.caption)}"><defs>${PATTERN}</defs>${parts.join('')}</svg>`;
+}
+
+const PATTERN = `<pattern id="span-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+  <rect width="6" height="6" class="hatch-bg"/><line x1="0" y1="0" x2="0" y2="6" class="hatch-line"/></pattern>
+  <linearGradient id="span-fade"><stop offset="0" class="fade-a"/><stop offset="1" class="fade-b"/></linearGradient>`;
+
+function miniSvg(span, width) {
+  const pad = 2, x = scale(span, width, pad), parts = [];
+  const [y0, y1] = span.axis.map((d) => Number(d.slice(0, 4)));
+  for (let y = y0 + 1; y < y1; y++) parts.push(`<line class="grid" x1="${x(`${y}-01-01`)}" y1="0" x2="${x(`${y}-01-01`)}" y2="14"/>`);
+  parts.push(`<line class="axis" x1="${pad}" y1="7" x2="${width - pad}" y2="7"/>`);
+  parts.push(bandParts(span, x, 3, 8));
+  return `<svg class="span-mini-svg" viewBox="0 0 ${width} 14" width="${width}" height="14" aria-hidden="true"><defs>${PATTERN}</defs>${parts.join('')}</svg>`;
+}
+
+function spanLegend(span) {
+  const kinds = new Set(span.marks.map((m) => (m.to ? 'start' : m.role)));
+  const items = [];
+  if (span.band.kind !== 'at most') items.push('<span><i class="key key-solid"></i>Certain</span>');
+  if (span.band.kind !== 'exact') items.push('<span><i class="key key-range"></i>Somewhere in here</span>');
+  if (span.band.kind === 'at least') items.push('<span><i class="key key-open"></i>No end found</span>');
+  const seen = new Set();
+  for (const k of ['start', 'end', 'open', 'context', 'closed', 'not_end']) {
+    if (!kinds.has(k) || seen.has(ROLE_TEXT[k])) continue;
+    seen.add(ROLE_TEXT[k]);
+    items.push(`<span><i class="key key-${k === 'open' ? 'ring' : k}"></i>${esc(ROLE_TEXT[k])}</span>`);
+  }
+  if (span.posted.length) items.push('<span><i class="key key-posted"></i>Ruling posted</span>');
+  return `<p class="span-legend">${items.join('')}</p>`;
+}
+
+function spanFigure() {
+  if (!data.span) return '';
+  return `<figure class="span-figure"><div class="span-chart" data-span="full"></div>
+    <figcaption>${spanLegend(data.span)}<p class="span-caption">${esc(data.span.caption)}</p></figcaption></figure>`;
+}
+
+function spanMini() {
+  if (!data.span) return '';
+  const { start, end } = data.span.band;
+  const from = shortDate(start[0]), to = end[1] || end[0];
+  return `<div class="span-mini"><div class="span-chart" data-span="mini"></div>
+    <p class="span-mini-dates">${esc(from)} → ${to ? esc(shortDate(to)) : 'no end found'} · <a href="#timeline">Timeline</a></p></div>`;
+}
+
+function drawSpans() {
+  document.querySelectorAll('.span-chart').forEach((el) => {
+    const width = Math.max(260, Math.floor(el.clientWidth));
+    el.innerHTML = el.dataset.span === 'mini' ? miniSvg(data.span, width) : spanSvg(data.span, width);
+  });
+}
+
 // ---- the page --------------------------------------------------------------------------------------
 
 function notFound() {
@@ -91,7 +220,7 @@ function story() {
     <div class="figures">
       <div class="figure"><p class="label">How long it took</p>
         <p class="figure-value">${esc(took || 'Not known')}</p>${about ? `<p class="beat-sub">${esc(about)}</p>` : ''}
-        ${duration && duration.days ? `<span class="span-bar ${duration.bound !== 'exact' ? 'open' : ''}" style="--w:${Math.min(100, 6 + duration.days / 18)}%" aria-hidden="true"><i></i></span>` : ''}</div>
+        ${spanMini()}</div>
       ${units.some((u) => u && u.known) ? `<div class="figure"><p class="label">New homes</p>
         <div class="units">${units.map((u, i) => `<span class="unit"><b>${esc(u && u.known ? u.value : '–')}</b>${['proposed', 'town approved', 'court approved'][i]}</span>`).join('<span class="unit-arrow" aria-hidden="true">→</span>')}</div>
         ${lots && lots.value !== '0' ? `<p class="beat-sub">and ${esc(lots.value)} new housing ${lots.value === '1' ? 'lot' : 'lots'}</p>` : ''}</div>` : ''}
@@ -205,8 +334,10 @@ function sections() {
 
 function timeline() {
   const events = data.timeline || [];
-  if (!events.length) return '';
+  if (!events.length && !data.span) return '';
   return `<section class="topic" id="timeline" aria-labelledby="timeline-title"><h2 id="timeline-title">Timeline</h2>
+    ${spanFigure()}
+    ${events.length ? `<h3 class="span-list-title">Every date in the record</h3>` : ''}
     <ol class="timeline">${events.map((e) => `<li class="ev-${e.kind}">
       <time datetime="${esc(e.date)}">${esc(e.say)}</time>
       <span>${e.kind === 'document' ? `<button type="button" class="linkish" data-doc="${e.document}" data-page="1">${esc(e.label)}</button>${docs[e.document]?.title ? `<span class="muted">: ${esc(docKind(docs[e.document].title))}</span>` : ''}` : esc(e.label)}</span>
@@ -427,6 +558,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 render();
+if (data.span) { drawSpans(); addEventListener('resize', drawSpans); }
 
 // The contents list marks the section being read: the last one whose heading has passed the top bar.
 if (data.found) {
