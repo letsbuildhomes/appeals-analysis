@@ -160,12 +160,22 @@ def _one_part_apart(a, b):
     return same_shape and len(na) == len(nb) and sum(x != y for x, y in zip(na, nb)) == 1
 
 
-def assign(page_one, listing_text, posted_year):
+# Confirmed court caption typos where page 1 prints another case's docket number and the listing carries the real one.
+DOCKET_OVERRIDES = {
+    'be12b34824dc27af96d73c17b42295d106c354329375b2d138fe74d204ddd881': ['32-2-04 Vtec'],   # Randolph (mis-captioned 225-12-04)
+    'cd134f617fae6f3f34fb7da656e445b095d63865d51a8f56616f1fc66b83b5ca': ['35-3-11 Vtec'],   # Stowe Highlands (mis-captioned 189-11-10)
+}
+
+
+def assign(page_one, listing_text, posted_year, sha256=None):
     """A document's dockets [(docket, basis)] and flags, from its page 1 and listing dockets."""
     heading = heading_dockets(page_one)
     listing = [d for d in dockets_in(listing_text or '') if is_trial_court(d)]
     flags = []
-    if heading:
+    if sha256 in DOCKET_OVERRIDES:
+        dockets = [(d, 'override') for d in DOCKET_OVERRIDES[sha256]]
+        flags.append('override_caption_typo')
+    elif heading:
         dockets = [(d, 'heading') for d in heading]
         for d in listing:
             if d not in heading:
@@ -196,7 +206,7 @@ def assign_all(store, log=print):
         for doc in docs:
             listing = '; '.join(json.loads(doc['listing_dockets'] or '[]'))
             year = int(doc['posted'][:4]) if doc['posted'] else None
-            dockets, flags = assign(doc['page_one'] or '', listing, year)
+            dockets, flags = assign(doc['page_one'] or '', listing, year, sha256=doc['sha256'])
             if not dockets:
                 dockets = [(f'pdf-{doc["sha256"][:12]}', 'none')]   # a document with no docket stands alone
             store.set_document_dockets(doc['sha256'], dockets, flags)

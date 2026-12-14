@@ -15,3 +15,10 @@ is set. If a task seems to need a key's value, stop and ask the user.
 
 After every pass against the answer key, report with the post-experiment assessment in
 [docs/IMPROVING.md](docs/IMPROVING.md), in its order and format.
+
+## Paid model runs
+
+The API budget is small. Before any run that calls Jev or DeepSeek, say why it is
+worth the money and what result would count as success, set before the run. Don't
+rerun to see what happens. When results stop improving, decide whether the work is
+usable as it is or should be dropped, and say which.

@@ -80,3 +80,13 @@ def test_an_implausible_posting_date_is_dropped_with_a_note():
               '<time datetime="0022-03-31T12:00:00Z">03/31/0022</time></article>')
     [entry] = parse_page(markup, 'snap', 0)
     assert entry.posted is None and entry.note.startswith('posting date 0022-03-31 dropped: the year 22 is outside 1990')
+
+
+def test_confirmed_caption_typo_overrides():
+    sha = 'be12b34824dc27af96d73c17b42295d106c354329375b2d138fe74d204ddd881'
+    page = '                                    Docket No. 225-12-04 Vtec'
+    dockets, flags = assign(page, '32-02-04 Vtec', 2006, sha256=sha)
+    assert dockets == [('32-2-04 Vtec', 'override')]
+    assert flags == ['override_caption_typo']
+    dockets_unmatched, _ = assign(page, '32-02-04 Vtec', 2006, sha256='0' * 64)
+    assert dockets_unmatched == [('225-12-04 Vtec', 'heading')]

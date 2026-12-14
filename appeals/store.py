@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS pages (
 CREATE TABLE IF NOT EXISTS document_dockets (
     sha256     TEXT,
     docket     TEXT,
-    basis      TEXT,      -- heading | listing
+    basis      TEXT,      -- heading | listing | override | none
     PRIMARY KEY (sha256, docket)
 );
 CREATE INDEX IF NOT EXISTS document_dockets_docket ON document_dockets (docket);

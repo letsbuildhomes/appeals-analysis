@@ -152,7 +152,8 @@ def last_permission(v):
 def appellant_mix(v):
     listed = v['appellants'] if isinstance(v['appellants'], list) else []
     lawyers = v['appellant_lawyers'] if isinstance(v['appellant_lawyers'], list) else []
-    count = len(listed) if listed and v['appellants_named'] != 'no' else NOT_STATED
+    has_group = any(a.get('role') == 'group of neighbors' for a in listed)
+    count = len(listed) if listed and v['appellants_named'] != 'no' and not has_group else NOT_STATED
     roles, representation = {}, {}
     for a in listed:
         role = 'neighbor' if a.get('role') in NEIGHBORS else a.get('role')
@@ -220,7 +221,7 @@ APPELLANT_MIX = Derive('appellant_mix', topics.APPELLANTS, label='Appellant mix'
                        type=Record(count=Count(), roles=CountsBy(ROLE_MIX),
                                    representation=CountsBy(L.REPRESENTATION_KIND.options), representation_of=Count()),
                        inputs=[F.appellants_named, F.appellants, F.appellant_lawyers], fn=appellant_mix,
-                       notes=['Groups of neighbors fold into "neighbor". The count is "not stated" when the documents don\'t name every appellant.',
+                       notes=['Groups of neighbors fold into "neighbor". The count is "not stated" when the documents don\'t name every appellant or when any appellant is a group of neighbors.',
                               'Representation is asked for the first 10 appellants only: representation_of says how many appellants the representation counts cover.'])
 
 

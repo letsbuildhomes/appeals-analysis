@@ -88,7 +88,9 @@ L1a = Step('L1a', topics.SCOPE, title='Scope: kind of proceeding',
 # follow-up approval, an after-the-fact approval or an amendment passes scope wrongly.
 THIS_PERMISSION = ('Answer for what the permission under appeal itself allows, beyond what was already approved or '
                    'built. An approval that carries out an earlier permit\'s condition, such as a landscaping plan, '
-                   'allows only what it adds. An approval of work already done is "authorize something already built".')
+                   'allows only what it adds. Moving a lot line or adjusting boundaries without creating a new '
+                   'building lot is "no physical change", not "create building lots". An approval of work already '
+                   'done is "authorize something already built".')
 L1b = Step('L1b', topics.SCOPE, title='Scope: physical change', after=L1a,
     prompt=_paragraphs('{S2}', THIS_PERMISSION, QUOTE_IT),
     returns=Record(change=_choice(S2)),
@@ -536,8 +538,9 @@ L10 = Step('L10', topics.COURT, title='Review standard', when=G.review,
 L11a = Step('L11a', topics.STAY_DESIGN, title='Court stayed the permit', when=G.stay,
     prompt=_paragraphs(
         '{D1}',
-        'Did the court itself stop construction or stay the permit in this docket? Stays ordered by the town do not '
-        f'count. {QUOTE_IT}'),
+        'Did the court itself stop construction or stay the permit in this docket? Stays ordered by the town, '
+        'automatic stays applied by statute or rule, and motions for a stay denied as moot do not count. '
+        f'{QUOTE_IT}'),
     returns=Record(stayed=_yes_none()))
 
 L11b = Step('L11b', topics.STAY_DESIGN, title='Stay dates', when=G.stay, after=L11a, only_if=A('L11a', 'stayed').is_('yes'),

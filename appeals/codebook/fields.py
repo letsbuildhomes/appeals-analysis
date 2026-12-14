@@ -232,7 +232,7 @@ conditions_outcome = Field('conditions_outcome', topics.GROUNDS, label='What the
                                   'condition\'s description.'])
 
 # ---- D · The court -----------------------------------------------------------------------
-NOT_FINAL = A('L5a', 'final').in_(['no', NONE_FOUND])
+NOT_FINAL = ((Q.C2.p('yes') < T.final) & ~A('L5a', 'final').is_('yes')) | A('L5a', 'final').in_(['no', NONE_FOUND])
 review_standard = Field('review_standard', topics.COURT, label='Review standard', type=_choice(Q.C1),
                         scan=Q.C1, step=L.L10, path='standard')
 final_decision = Field('final_decision', topics.COURT, label='A decision ends the docket', type=_choice(Q.C2),

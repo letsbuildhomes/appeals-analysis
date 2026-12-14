@@ -124,10 +124,12 @@ Rules, in order:
    It is flagged instead.
 3. **Membership.** Each docket's documents are all those naming it. A
    document with no docket at all is kept as its own case.
-4. **Flags, never changes.** A heading docket one digit away from the listing
-   docket, one filed after the document was posted, or one whose number spells
-   an implausible year, is flagged for review and left as is. An implausible
-   year is never used as a filing date.
+4. **Flags and confirmed caption typos.** A heading docket one digit away from
+   the listing docket, one filed after the document was posted, or one whose
+   number spells an implausible year, is flagged for review and left as is. An
+   implausible year is never used as a filing date. Two documents whose page 1
+   caption prints another case's docket number are corrected by SHA-256 override
+   (`basis = 'override'`, flag `override_caption_typo`) in `appeals/ingest/dockets.py`.
 
 Documents within a docket are ordered by posting date, then by hash.
 
@@ -345,7 +347,7 @@ Thresholds are in `config.toml`, set against the answer key.
 | Gate | Condition | Passes to |
 |---|---|---|
 | Scope | P(in scope) from S1–S4 above a low threshold (0.05): continue, with L1 checking scope first. At or below it: stop. The answer key found real cases scanned as low as 0.09, and confident scans that were out of scope, so the threshold is low and every docket that continues is checked. | L1, then all steps / stop |
-| Counts | U1, U2 or U3 stated, or U4/U5 is more or fewer | L6 |
+| Counts | U1, U2 or U3 stated, or U4/U5 is more or fewer at or above `counts` (0.3) | L6 |
 | Grounds | G1 yes at or above `grounds` (0.3, low so dockets with arguments are rarely skipped) | L7, L8 |
 | Review | C1 is not "not stated" | L10 |
 | Final | C2 at or above `final` (0.1, low so L5a checks endings the scan doubts) | L5 |
@@ -427,7 +429,7 @@ can't tell doesn't take a docket out of the study.
 
 | Step | Gate | Only if | Asks for | Follows |
 |---|---|---|---|---|
-| L1a–d Scope | scope | — | S1, S2, S3, S4, one at a time; each halts the docket when it rules scope out, reading each answer as the facts will: one that is "not stated" or has no verified quote falls back to the scan's | the scope step before it |
+| L1a–d Scope | scope | — | S1, S2, S3, S4, one at a time (L1b puts lot-line and boundary adjustments that create no new building lot in "no physical change"); each halts the docket when it rules scope out, reading each answer as the facts will: one that is "not stated" or has no verified quote falls back to the scan's | the scope step before it |
 | L2a Filing date | — | — | the filing date as a document states it | — |
 | L2b Earliest event | — | L2a not stated | the earliest dated event showing the appeal existed | L2a |
 | L3a Town decision | — | — | T1 | — |
@@ -462,7 +464,7 @@ can't tell doesn't take a docket out of the study.
 | L8_<kind>_discretion | grounds | G5 for that topic at a 0.3 or higher chance of "yes" | G5 for that topic: whether an argument meets all three conditions (argued by a party in this appeal, about this topic, resting on a standard that calls for judgment), and whether the court ruled on it, quoted | — |
 | L9 per other kind of question | — | that G3 kind flagged (every docket that proceeds, arguments stated or not) | G3 for that kind: the question in one sentence, then its level | — |
 | L10 Review standard | review | — | the passage establishing how the court heard the appeal | — |
-| L11a Stay | stay | — | whether the court itself stayed the permit | — |
+| L11a Stay | stay | — | whether the court itself stayed the permit (excluding town stays, automatic stays by statute or rule, and stay motions denied as moot) | — |
 | L11b Stay dates | stay | L11a yes | start and end | L11a |
 | L12a Size or design | design | — | whether the court itself imposed such conditions | — |
 | L12b The change | design | L12a yes | a one-sentence description, quoted | L12a |
@@ -478,7 +480,7 @@ nothing of the kind, so no passage can show it. That needs no quote, overrides
 the scan too, and is recorded as "no", with the trace marking it. Each
 override is logged as a disagreement, and those logs are the data for tuning
 thresholds. A field can also be "not stated" by rule when an earlier answer
-makes it moot: G2 and G4 when no arguments are stated, C3–C5 when L5a finds no
+makes it moot: G2 and G4 when no arguments are stated, C3–C5 and `outcome_changed_later` when the `final` gate fails or L5a finds no
 final decision, C4 unless the docket was decided on the merits, and C5 unless
 it was dismissed.
 
@@ -491,7 +493,7 @@ it was dismissed.
 | `unit_change` | Change in units added: against the town (court approved − town approved) and against the application (court approved − proposed, or the part under appeal when the appeal covered only part); U4 and U5 give the direction when counts aren't stated | U1, U2, U4, U5, `units_added_town_approved`, `units_added_court_approved` |
 | `duration` | Duration in days, exact or at least, with each end recorded as closed or open and whether it is inferred. Start: the filing date (F1) when stated to the day; else the town's decision date when stated to the day and not after the latest possible filing day, as a closed start marked inferred; else the earliest of the latest possible days of the filing date, the earliest event and the docket number. End: the first final decision's earliest possible day, else the latest order's | `filing_date`, `earliest_event`, `docket_filing`, `town_decision_date`, `final_decision_date`, `latest_order_date` |
 | `last_permission` | Last observed permission: the court's result, or else the town's decision | C4, T1 |
-| `appellant_mix` | Appellant mix, folding groups of neighbors into neighbors; the count is unknown when A1 is no. Representation counts each appellant once and covers the appellants L4b asked about (representation_of) | A1, `appellants`, `appellant_lawyers` |
+| `appellant_mix` | Appellant mix, folding groups of neighbors into neighbors; the count is unknown when A1 is no or any appellant is a group of neighbors. Representation counts each appellant once and covers the appellants L4b asked about (representation_of) | A1, `appellants`, `appellant_lawyers` |
 | `judgment_central` | A judgment standard was central: any kind of G2 at "decided, disputed" | G2 |
 | `judgment_at_issue` | A judgment standard was at issue: any kind of G2 above "not at issue" | G2 |
 | `discretion_at_issue` | A subjective argument was made: any topic of G5 at "yes", decided or not | G5 |

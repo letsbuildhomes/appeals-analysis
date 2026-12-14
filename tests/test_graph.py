@@ -653,3 +653,36 @@ def test_a_quote_may_cross_a_line_break_hyphen_or_run_onto_the_next_page():
     checked, n, verified = layers.verify_quotes(quotes, _TwoPages())
     assert (n, verified) == (3, 2)
     assert checked['a']['verified'] and checked['b']['verified'] and not checked['c']['verified']
+
+
+def test_final_gate_failure_blanks_ending_fields():
+    pipeline = build(THRESHOLDS)
+    scan = {
+        'C2': {'yes': 0.05, 'no': 0.95},
+        'C3': {'decided on the merits': 0.9, 'dismissed': 0.1},
+        'C4': {'granted': 0.9, 'denied': 0.1},
+        'C5': {'untimely': 0.9, 'not stated': 0.1},
+    }
+    facts = layers.resolve(pipeline, scan, {})
+    assert facts['how_ended']['answer'] == NOT_STATED
+    assert facts['court_result']['answer'] == NOT_STATED
+    assert facts['dismissal_basis']['answer'] == NOT_STATED
+    assert facts['outcome_changed_later']['answer'] == NOT_STATED
+
+
+def test_neighbor_group_leaves_appellant_count_unknown():
+    from appeals.codebook.derived import appellant_mix
+    grouped = appellant_mix({
+        'appellants': [{'name': 'Neighbors', 'role': 'group of neighbors'}],
+        'appellants_named': 'yes',
+        'appellant_lawyers': [],
+    })
+    assert grouped['count'] == NOT_STATED
+    assert grouped['roles'] == {'neighbor': 1}
+    org = appellant_mix({
+        'appellants': [{'name': 'Condo Association', 'role': 'other organization'}],
+        'appellants_named': 'yes',
+        'appellant_lawyers': [],
+    })
+    assert org['count'] == 1
+    assert org['roles'] == {'other organization': 1}
