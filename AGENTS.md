@@ -20,8 +20,9 @@ Read [docs/CONTEXT.md](docs/CONTEXT.md) before working here.
   where they go stale. Lab notebooks, exploratory write-ups and report helpers
   stay untracked.
 - **Visuals are standalone HTML pages.** Serve them on `0.0.0.0` and share
-  the LAN address (`192.168.88.3`), since `localhost` is unreachable for the
-  user.
+  every link three ways, as clickable full URLs: http://localhost:PORT/,
+  http://192.168.88.3:PORT/ (LAN) and http://ceramic:PORT/ (VPN). Which one
+  works depends on the user's device and where they are.
 - **Decisions about definitions are the user's.** Bring them a short question
   with a recommendation. Prefer questions about general rules over questions
   about individual cases: rules fitted to the reference cases were a main
