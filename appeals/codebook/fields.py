@@ -5,6 +5,7 @@ otherwise the scan's most likely answer (when it has a scan question), and
 otherwise "not stated". A `not_stated_if` rule overrides all of that when an
 earlier answer makes the question moot. Codes refer to docs/PIPELINE.md.
 """
+from appeals.codebook import court
 from appeals.codebook import questions as Q
 from appeals.codebook import steps as L
 from appeals.codebook import topics
@@ -56,6 +57,10 @@ docket_filing = Field('docket_filing', topics.FILING, label='Filing month or yea
                       type=DateValue(), from_docket=docket_number_filing,
                       notes=['Read by code from the docket number: 128-8-10 Vtec was filed in August 2010, 25-ENV-00114 in 2025.',
                              'A bound on the filing date (the appeal was filed by then), not the filing date itself.'])
+court_filed = Field('court_filed', topics.FILING, label='Filing date in the court\'s index', type=DateValue(),
+                    from_docket=court.court_filed, lookup='court index', data=court.DIGEST,
+                    notes=['The court\'s own record of the filing, from its case index, which covers cases filed from '
+                           '2010 through 2025. Prefer it to the filing date read from the decisions (filing_date).'])
 municipality = Field('municipality', topics.TOWN, label='Municipality', type=L.TOWN, step=L.L3c, path='town',
                      notes=['One of Vermont\'s 256 towns, cities, gores and grants, written as the codebook lists them '
                             '(from the Census Bureau); a name shared by a city and a town says which, such as "Rutland City".',
@@ -255,15 +260,33 @@ dismissal_basis = Field('dismissal_basis', topics.COURT, label='Dismissal basis'
 
 # ---- E · How long ------------------------------------------------------------------------
 final_decision_date = Field('final_decision_date', topics.COURT, label='Date of the first final decision',
-                            type=DateValue(), step=L.L5e, path='final_decision_date')
+                            type=DateValue(), step=L.L5e, path='final_decision_date', document_date=True,
+                            notes=['A date the judge signed a year before the decision was posted is taken as a '
+                                   'misprinted year: the posting year is used.'])
 outcome_changed_later = Field('outcome_changed_later', topics.COURT, label='A later decision changed the outcome',
                               type=YesNo(not_stated=True), step=L.L5g, path='changed', not_stated_if=NOT_FINAL,
                               notes=['The case\'s timing and outcome come from the first final decision. "yes" when a '
                                      'later decision of the court in this docket, such as after a Supreme Court remand '
                                      'or on reconsideration, changed that outcome; the later outcome is not recorded.'])
 latest_order_date = Field('latest_order_date', topics.COURT, label='Date of the latest order',
-                          type=DateValue(), step=L.L5f, path='latest_order_date',
+                          type=DateValue(), step=L.L5f, path='latest_order_date', document_date=True,
                           notes=['Filled only when no decision ends the docket. It bounds the end of the case from below; it is not the end.'])
+court_closed = Field('court_closed', topics.COURT, label='Closing date in the court\'s index', type=DateValue(),
+                     from_docket=court.court_closed, lookup='court index', data=court.DIGEST,
+                     notes=['When the court finished with the case, from its case index, which covers cases filed from '
+                            '2010 through 2025. It usually matches the first final decision (final_decision_date), but '
+                            'it can come later, such as after an appeal to the Supreme Court and a remand, or a little '
+                            'earlier, such as when the judge ruled from the bench at trial and signed the judgment '
+                            'order later. end_date_vs_court compares the two.'])
+court_closure = Field('court_closure', topics.COURT, label='How the court\'s index says the case closed',
+                      type=OneOf({'after a trial': 'The court\'s index says the case closed after a trial.',
+                                  'without a trial': 'The court\'s index says the case closed without a trial, such as '
+                                                     'by a ruling on motions, a dismissal, a settlement or a '
+                                                     'withdrawal.'}),
+                      from_docket=court.court_closure, lookup='court index', data=court.DIGEST,
+                      notes=['From the court\'s case index, which covers cases filed from 2010 through 2025. The court '
+                             'applies "trial" loosely: some cases it lists as closed after a trial closed within days '
+                             'of filing. How the case ended (how_ended) comes from the decisions.'])
 
 # ---- F · Cost to housing -------------------------------------------------------------------
 stayed = Field('stayed', topics.STAY_DESIGN, label='Court stayed the permit', type=_choice(Q.D1),
@@ -293,13 +316,13 @@ design_change = Field('design_change', topics.STAY_DESIGN, label='The size or de
                       notes=['A short description of the change, in free text.'])
 
 ALL = [proceeding, physical_change, housing_use, units_effect,
-       filing_date, earliest_event, docket_filing, municipality, place_within_town, units_added_proposed, appeal_partial,
+       filing_date, earliest_event, docket_filing, court_filed, municipality, place_within_town, units_added_proposed, appeal_partial,
        units_added_under_appeal, housing_lots, permission_kinds,
        town_decision, town_decision_date, appellants_named, appellants, appellant_lawyers,
        units_added_town_approved,
        arguments_stated, judgment_grounds, subjective_arguments, judgment_results, judgment_conditions, relief_kind, other_questions,
        conditions_challenged, conditions_challenged_by, conditions_outcome,
        review_standard, final_decision, how_ended, court_result, dismissal_basis,
-       final_decision_date, outcome_changed_later, latest_order_date,
+       final_decision_date, outcome_changed_later, latest_order_date, court_closed, court_closure,
        stayed, stay_start, stay_end, units_vs_town_stated, units_vs_application_stated, units_added_court_approved,
        design_changed, design_change]

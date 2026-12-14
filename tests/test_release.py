@@ -146,6 +146,24 @@ def test_tables_hold_appeals_in_scope_unless_named_all(released):
     assert {'proceeding', 'housing_use'} <= columns('all_dockets') & columns('appeals')
 
 
+def test_a_release_lists_every_case_in_the_courts_index(released):
+    *_, release = released
+    rows = lambda sql: release.query(sql)['rows']  # noqa: E731
+    assert rows('SELECT count(*) FROM court_cases')[0][0] > 2000
+    assert rows("SELECT filed, closed, closure, published, in_scope FROM court_cases WHERE docket = '25-ENV-00114'") \
+        == [['2025-11-10', '2026-07-06', 'without a trial', True, False]]
+    assert rows("SELECT published, in_scope FROM court_cases WHERE docket = '1-1-10 Vtec'") == [[False, None]]
+
+
+def test_a_run_made_with_another_copy_of_the_court_index_is_refused(tmp_path, monkeypatch):
+    from appeals.codebook import court
+    store = _store(tmp_path)
+    run_id = _run(store, tmp_path)
+    monkeypatch.setattr(court, 'DIGEST', '0' * 16)
+    with pytest.raises(BuildError, match='court index has changed'):
+        build(store, run_id, tmp_path / 'releases', test=True, log=lambda *_: None)
+
+
 def test_a_release_publishes_answers_not_how_they_were_settled(released):
     *_, run_id, releases, release = released
     with pytest.raises(QueryError):
@@ -214,14 +232,14 @@ def test_docket_returns_quotes_for_a_few_dockets_only(released):
     out = release.docket(['12-1-20 Vtec', 'nope', '25-ENV-00114'], fields=['duration'])
     appeal, missing, other = out['dockets']
     assert out['version'] == 'v9.9.9' and appeal['found'] and appeal['in_scope'] and not missing['found']
-    assert set(appeal['answers']) >= {'docket', 'documents', 'duration_kind', 'duration_days'}
+    assert set(appeal['answers']) >= {'docket', 'documents', 'duration_kind', 'duration_days_min'}
     assert 'court_result' not in appeal['answers']
     assert {'quotes', 'documents', 'linked_dockets', 'lists'} <= set(appeal)
     assert appeal['documents'][0]['url'] == 'https://example/a.pdf'
     assert appeal['linked_dockets'] == [{'linked_docket': '13-1-20 Vtec', 'shared_documents': 1,
                                          'linked_in_scope': True}]
     assert other['in_scope'] is False and 'not an appeal' in other['note'] and 'lists' not in other
-    assert 'duration_days' not in other['answers'] and other['documents']
+    assert 'duration_days_min' not in other['answers'] and other['documents']
     with pytest.raises(QueryError):
         release.docket([f'd{i}' for i in range(11)])
 
@@ -232,7 +250,8 @@ def test_the_guide_describes_the_data_by_version_and_date(released):
     assert o['data']['version'] == 'v9.9.9' and o['data']['current'] and o['data']['built'] == release.built
     assert o['coverage'] == {'appeals_in_scope': 2, 'dockets_read': 3, 'out_of_scope': 1}
     assert o['how_it_was_made'] and o['how_reliable'] and o['conventions'] and 'research_questions' not in o
-    assert [t['name'] for t in o['out_of_scope_tables']] == ['all_dockets', 'all_documents', 'all_docket_links']
+    assert [t['name'] for t in o['out_of_scope_tables']] == ['all_dockets', 'all_documents', 'all_docket_links',
+                                                             'court_cases']
     assert 'all_dockets' not in {t['name'] for t in o['tables']}
     assert guide.describe(release, 'court_result')['columns'][0]['options']
     assert 'index' in guide.describe(release)

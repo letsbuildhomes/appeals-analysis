@@ -293,40 +293,112 @@ def test_grounds_are_not_stated_when_no_arguments_are():
     assert layers.derive(pipeline, facts)['judgment_central'] == NOT_STATED
 
 
+def test_court_dates_are_looked_up_by_docket_number():
+    pipeline = build(THRESHOLDS)
+    facts = layers.resolve(pipeline, {}, {}, '110-8-14 Vtec')
+    assert facts['court_filed']['answer'] == '2014-08-06' and facts['court_filed']['source'] == 'court index'
+    assert facts['court_closed']['answer'] == '2016-01-05' and facts['court_closure']['answer'] == 'after a trial'
+    missing = layers.resolve(pipeline, {}, {}, '1-1-99 Vtec')               # filed before the index begins
+    assert {missing[f]['answer'] for f in ('court_filed', 'court_closed', 'court_closure')} == {NOT_STATED}
+    described = {n['id']: n for n in pipeline.describe()['nodes']}['court_filed']
+    assert described['data'] and described['rule'] == 'looked up by docket number in the court index'
+
+
+def _signed(day, doc=2):
+    return _facts(L5e={'final_decision_date': {'answer': day, 'quotes': [{'doc': doc, 'page': 1, 'quote': 'x',
+                                                                          'verified': True}]}})
+
+
+def test_a_decision_signed_a_year_before_it_was_posted_takes_the_posting_year():
+    pipeline = build(THRESHOLDS)
+    posted = {1: '2015-05-29', 2: '2016-01-05'}
+    fact = layers.resolve(pipeline, {}, _signed('2015-01-05'), '110-8-14 Vtec', posted)['final_decision_date']
+    assert fact['answer'] == '2016-01-05' and fact['stated'] == '2015-01-05'
+    fact = layers.resolve(pipeline, {}, _signed('2015-01-02'), '110-8-14 Vtec', posted)['final_decision_date']
+    assert fact['answer'] == '2016-01-02'                                    # give or take three days
+    unchanged = {'2015-11-12': posted,                                       # posted soon after: as signed
+                 '2015-01-05': {1: '2015-01-20', 2: '2016-01-05'},          # another quoted document was posted then
+                 '2014-11-01': posted}                                       # not a year before
+    for day, dates in unchanged.items():
+        steps = _signed(day)
+        steps['L5e']['answer']['final_decision_date']['quotes'].append({'doc': 1, 'page': 1, 'quote': 'y',
+                                                                        'verified': True})
+        assert layers.resolve(pipeline, {}, steps, '110-8-14 Vtec', dates)['final_decision_date']['answer'] == day
+
+
 def _duration(**dates):
     from appeals.codebook.derived import duration
-    names = ('filing_date', 'earliest_event', 'docket_filing', 'town_decision_date', 'final_decision_date',
-             'latest_order_date')
+    names = ('court_filed', 'filing_date', 'earliest_event', 'docket_filing', 'town_decision_date',
+             'final_decision_date', 'court_closed', 'latest_order_date')
     return duration({name: dates.get(name, NOT_STATED) for name in names})
 
 
-def test_duration_uses_the_latest_possible_start_and_marks_open_bounds():
-    exact = _duration(filing_date='2015-03-02', final_decision_date='2015-09-10')
-    assert exact['kind'] == 'exact' and exact['days'] == 192
+def _days(d):
+    return d['kind'], d['days_min'], d['days_max']
+
+
+def test_duration_starts_at_the_courts_filing_date_and_ends_at_the_first_final_decision():
+    d = _duration(court_filed='2015-03-04', filing_date='2015-03-02', town_decision_date='2015-02-10',
+                  final_decision_date='2015-09-10', court_closed='2017-06-09')
+    assert _days(d) == ('exact', 190, 190)
+    assert d['start']['earliest_from'] == 'court_filed' and d['end']['latest_from'] == 'final_decision_date'
+
+
+def test_the_courts_closing_date_is_only_the_latest_the_end_could_be():
+    d = _duration(court_filed='2015-03-04', court_closed='2015-07-01', latest_order_date='2015-05-01')
+    assert _days(d) == ('between', 58, 119)
+    assert d['end'] == {'earliest': '2015-05-01', 'latest': '2015-07-01', 'earliest_from': 'latest_order_date',
+                        'latest_from': 'court_closed'}
+    still_open = _duration(court_filed='2015-03-04', latest_order_date='2015-05-01')
+    assert _days(still_open) == ('at least', 58, NOT_STATED) and still_open['end']['latest'] == NOT_STATED
+
+
+def test_a_final_decision_long_after_the_court_closed_the_case_is_not_the_end():
+    settled = _duration(court_filed='2016-10-11', court_closed='2017-02-08', final_decision_date='2024-10-15')
+    assert _days(settled) == ('at most', NOT_STATED, 120) and settled['end']['latest_from'] == 'court_closed'
+    from_the_bench = _duration(court_filed='2012-04-15', court_closed='2012-11-29', final_decision_date='2013-01-28')
+    assert from_the_bench['kind'] == 'exact' and from_the_bench['end']['earliest_from'] == 'final_decision_date'
+
+
+def test_the_first_final_decision_is_compared_with_the_courts_closing_date():
+    from appeals.codebook.derived import end_date_vs_court
+    compare = lambda ours, court: end_date_vs_court({'final_decision_date': ours, 'court_closed': court})  # noqa: E731
+    assert compare('2015-07-22', '2015-07-17') == 'same'
+    assert compare('2016-07-13', '2018-07-09') == 'court later'
+    assert compare('2013-01-28', '2012-11-29') == 'court earlier'
+    assert compare('2015-07', '2015-07-17') == NOT_STATED and compare('2015-07-22', NOT_STATED) == NOT_STATED
+
+
+def test_a_date_known_to_the_month_or_year_gives_a_range():
+    assert _days(_duration(filing_date='2015-03-02', final_decision_date='2015-09-10')) == ('exact', 192, 192)
     year_only = _duration(docket_filing='2015', final_decision_date='2016-03-01')
-    assert year_only['kind'] == 'at least' and year_only['days'] == 61          # from 2015-12-31
-    assert year_only['start'] == {'date': '2015-12-31', 'bound': 'open', 'from': 'docket_filing', 'inferred': False}
-    assert _duration(docket_filing='2015', final_decision_date='2015-09-10')['kind'] == 'unknown'
-    open_end = _duration(filing_date='2015-03-02', latest_order_date='2015-04-01')
-    assert open_end['kind'] == 'at least' and open_end['end']['bound'] == 'open'
+    assert _days(year_only) == ('between', 61, 425)
+    assert year_only['start'] == {'earliest': '2015-01-01', 'latest': '2015-12-31', 'earliest_from': 'docket_filing',
+                                  'latest_from': 'docket_filing'}
+    assert _days(_duration(docket_filing='2015', final_decision_date='2015-09-10')) == ('at most', NOT_STATED, 252)
+    assert _days(_duration(filing_date='2015-03-02', final_decision_date='2015-09')) == ('between', 183, 212)
+    assert _days(_duration(filing_date='2015-03-02', latest_order_date='2015-04-01')) == ('at least', 30, NOT_STATED)
+    assert _days(_duration(docket_filing='2015', final_decision_date='2014-12-01'))[0] == 'unknown'
 
 
 def test_duration_takes_the_tightest_of_several_open_starts():
     d = _duration(earliest_event='2018-12-04', docket_filing='2018-11', final_decision_date='2019-05-31')
-    assert d['start']['date'] == '2018-11-30' and d['days'] == 182
+    assert d['start']['latest'] == '2018-11-30' and d['start']['earliest'] == '2018-11-01'
+    assert _days(d) == ('between', 182, 211)
 
 
 def test_duration_starts_at_the_town_decision_when_no_exact_filing_date():
     tuggle = _duration(earliest_event='2019-05-31', docket_filing='2018-11', town_decision_date='2018-10-11',
                        final_decision_date='2019-05-31')
-    assert tuggle['kind'] == 'exact' and tuggle['days'] == 232
-    assert tuggle['start'] == {'date': '2018-10-11', 'bound': 'closed', 'from': 'town_decision_date', 'inferred': True}
+    assert _days(tuggle) == ('exact', 232, 232)
+    assert tuggle['start'] == {'earliest': '2018-10-11', 'latest': '2018-10-11',
+                               'earliest_from': 'town_decision_date', 'latest_from': 'town_decision_date'}
     filed = _duration(filing_date='2018-11-05', town_decision_date='2018-10-11', final_decision_date='2019-05-31')
-    assert filed['start']['from'] == 'filing_date' and not filed['start']['inferred']
+    assert filed['start']['earliest_from'] == 'filing_date'
     month_only = _duration(docket_filing='2018-11', town_decision_date='2018-10', final_decision_date='2019-05-31')
-    assert month_only['start']['from'] == 'docket_filing'                    # a town decision to the month isn't used
+    assert month_only['start']['earliest_from'] == 'docket_filing'           # a town decision to the month isn't used
     too_late = _duration(docket_filing='2018-11', town_decision_date='2019-01-15', final_decision_date='2019-05-31')
-    assert too_late['start']['from'] == 'docket_filing'                       # after the filing: not this appeal's decision
+    assert too_late['start']['earliest_from'] == 'docket_filing'              # after the filing: not this appeal's decision
 
 
 IN_SCOPE_SCAN = {'S1': {'municipal permit application': 1.0}, 'S2': {'build a new structure': 1.0},

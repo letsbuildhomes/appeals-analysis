@@ -90,53 +90,100 @@ def date_range(value):
             return date(year, 1, 1), date(year, 12, 31), False
 
 
-def duration(v):
-    """Days from filing to the end of the case, exact or at least.
+UNRELIABLE_AFTER_CLOSING = 182     # days: a written order can follow a ruling from the bench, but not by this long
 
-    The start, in order of preference:
-    1. A filing date stated to the day: closed.
-    2. The town's decision, stated to the day: closed, and marked inferred. The appeal can't
-       be filed before it, and the permit is in doubt from then on, so it stands in for the
-       filing; it lengthens the duration by the days until the appeal was filed. It is not
-       used when it falls after the latest day the appeal could have been filed.
-    3. Otherwise the latest day the appeal could have been filed: a filing month or year,
-       the earliest dated event and the docket number's month or year bound the filing from
-       above, so they are open starts, and the earliest of them is used.
-    The end is the first day the first final decision could fall on: closed when stated to
-    the day. Without a final decision, the latest order is an open end, since the case went
-    on. Any open end makes the duration "at least"; a start on or after the end leaves it
-    unknown.
+
+def _side(earliest, latest):
+    """One end of a duration: its earliest and latest possible day, each with the field it came from."""
+    def part(bound):
+        return (bound[0].isoformat(), bound[1]) if bound else (NOT_STATED, NOT_STATED)
+    (early, early_from), (late, late_from) = part(earliest), part(latest)
+    return {'earliest': early, 'latest': late, 'earliest_from': early_from, 'latest_from': late_from}
+
+
+def duration(v):
+    """Days from filing to the end of the case, as the shortest and longest the dates allow.
+
+    Each end is a range of days it could fall on. The start:
+    1. The filing date in the court's index, or else a filing date stated to the day.
+    2. The town's decision, stated to the day. The appeal can't be filed before it, and the
+       permit is in doubt from then on, so it stands in for the filing. It is not used when it
+       falls after the latest day the appeal could have been filed.
+    3. Otherwise from the earliest to the latest day the appeal could have been filed: a filing
+       month or year, the earliest dated event and the docket number's month or year bound it
+       from above, and the filing period, the docket number's period and a town decision known
+       only to the month bound it from below.
+    The end:
+    1. The first final decision, over the days its date allows. A decision dated more than six
+       months after the court's index closed the case cannot be the one that ended it, so the
+       closing date is then only the latest the end could be.
+    2. Without a final decision, from the latest order to the court's closing date.
+    3. Otherwise no earlier than the latest order, with no latest day.
+    The shortest duration runs from the latest start to the earliest end, and the longest from
+    the earliest start to the latest end. A bound that is missing, or a shortest duration of no
+    days, leaves that side open; a longest duration of no days leaves the duration unknown.
     """
-    starts = []
-    for name in ('filing_date', 'earliest_event', 'docket_filing'):
+    def day(name):
         known = date_range(v[name])
-        if known:
-            first, last, one_day = known
-            starts.append({'date': last.isoformat(), 'bound': 'closed' if name == 'filing_date' and one_day else 'open',
-                           'from': name, 'inferred': False})
-    closed = [s for s in starts if s['bound'] == 'closed']
-    latest = min((s['date'] for s in starts), default=None)
-    town = date_range(v['town_decision_date'])
-    if closed:
-        start = closed[0]
-    elif town and town[2] and (latest is None or town[0].isoformat() <= latest):
-        start = {'date': town[0].isoformat(), 'bound': 'closed', 'from': 'town_decision_date', 'inferred': True}
+        return (known[0], name) if known and known[2] else None
+
+    def first(name):
+        known = date_range(v[name])
+        return (known[0], name) if known else None
+
+    def last(name):
+        known = date_range(v[name])
+        return (known[1], name) if known else None
+
+    uppers = [b for b in map(last, ('filing_date', 'earliest_event', 'docket_filing')) if b]
+    latest_filing = min(uppers, default=None)
+    exact = day('court_filed') or day('filing_date')
+    town = day('town_decision_date')
+    if exact:
+        start = (exact, exact)
+    elif town and (latest_filing is None or town[0] <= latest_filing[0]):
+        start = (town, town)
+    elif latest_filing:
+        lowers = [b for b in map(first, ('filing_date', 'docket_filing', 'town_decision_date'))
+                  if b and b[0] <= latest_filing[0]]
+        start = (max(lowers, default=None), latest_filing)
     else:
-        start = min(starts, key=lambda s: s['date'], default=None)
-    end = None
-    for name in ('final_decision_date', 'latest_order_date'):
-        known = date_range(v[name])
-        if known:
-            first, last, one_day = known
-            end = {'date': first.isoformat(),
-                   'bound': 'closed' if name == 'final_decision_date' and one_day else 'open', 'from': name,
-                   'inferred': False}
-            break
-    if start is None or end is None or end['date'] <= start['date']:
-        return {'kind': 'unknown', 'days': NOT_STATED, 'start': start or NOT_STATED, 'end': end or NOT_STATED}
-    days = (date.fromisoformat(end['date']) - date.fromisoformat(start['date'])).days
-    exact = start['bound'] == 'closed' and end['bound'] == 'closed'
-    return {'kind': 'exact' if exact else 'at least', 'days': days, 'start': start, 'end': end}
+        start = None
+
+    decision, closed, order = first('final_decision_date'), day('court_closed'), first('latest_order_date')
+    if decision and closed and (decision[0] - closed[0]).days > UNRELIABLE_AFTER_CLOSING:
+        end = (None, closed)
+    elif decision:
+        end = (decision, last('final_decision_date'))
+    elif closed:
+        end = (order if order and order[0] <= closed[0] else None, closed)
+    elif order:
+        end = (order, None)
+    else:
+        end = None
+
+    def span(a, b):
+        return (b[0] - a[0]).days if a and b else None
+
+    shortest = span(start[1], end[0]) if start and end else None
+    longest = span(start[0], end[1]) if start and end else None
+    if longest is not None and longest <= 0:
+        shortest = longest = None
+    if shortest is not None and shortest <= 0:
+        shortest = None
+    kind = ('unknown' if shortest is None and longest is None else 'at most' if shortest is None
+            else 'at least' if longest is None else 'exact' if shortest == longest else 'between')
+    return {'kind': kind, 'days_min': NOT_STATED if shortest is None else shortest,
+            'days_max': NOT_STATED if longest is None else longest,
+            'start': _side(*start) if start else NOT_STATED, 'end': _side(*end) if end else NOT_STATED}
+
+
+def end_date_vs_court(v):
+    ours, court = date_range(v['final_decision_date']), date_range(v['court_closed'])
+    if not (ours and court and ours[2] and court[2]):
+        return NOT_STATED
+    gap = (court[0] - ours[0]).days
+    return 'same' if abs(gap) <= 7 else 'court later' if gap > 0 else 'court earlier'
 
 
 def last_permission(v):
@@ -191,22 +238,37 @@ UNIT_CHANGE = Derive('unit_change', topics.UNITS, label='Change in units added',
                              F.units_added_under_appeal, UNITS_VS_TOWN, UNITS_VS_APPLICATION], fn=unit_change,
                      notes=['Measured two ways: against what the town approved (vs_town) and against what the application proposed, or the part under appeal (vs_application). Positive means the court allowed more units.',
                             'The directions are units_vs_town and units_vs_application.'])
-DATE_BOUND = Record(date=DateValue(), bound=OneOf({'closed': 'Exact.', 'open': 'A bound only.'}), **{'from': Text()},
-                    inferred=Boolean())
+SIDE = Record(earliest=DateValue(), latest=DateValue(), earliest_from=Text(), latest_from=Text())
 DURATION = Derive('duration', topics.COURT, label='Duration in days',
-                  type=Record(kind=OneOf({'exact': 'Both ends are exact dates.',
-                                          'at least': 'An end is only a bound, so the case lasted at least this many days.',
-                                          'unknown': 'An end is missing, or the start is not before the end.'},
+                  type=Record(kind=OneOf({'exact': 'Both ends are known to the day.',
+                                          'between': 'The dates allow a range: the case lasted at least the shorter '
+                                                     'and at most the longer number of days.',
+                                          'at least': 'The end is not known, so the case lasted at least this long.',
+                                          'at most': 'Only the longest the case could have lasted is known.',
+                                          'unknown': 'An end is missing, or the dates contradict each other.'},
                                          not_stated=False),
-                              days=Count(),
-                              start=OrNotStated(DATE_BOUND), end=OrNotStated(DATE_BOUND)),
-                  inputs=[F.filing_date, F.earliest_event, F.docket_filing, F.town_decision_date,
-                          F.final_decision_date, F.latest_order_date],
+                              days_min=Count(), days_max=Count(),
+                              start=OrNotStated(SIDE), end=OrNotStated(SIDE)),
+                  inputs=[F.court_filed, F.filing_date, F.earliest_event, F.docket_filing, F.town_decision_date,
+                          F.final_decision_date, F.court_closed, F.latest_order_date],
                   fn=duration,
-                  notes=['A duration is exact or a lower bound ("at least"). Keep them apart: averaging the two together understates durations.',
-                         'A month or year counts as its latest possible day at the start and its earliest possible day at the end. The duration is unknown when an end is missing or the start is not before the end.',
+                  notes=['Every duration is a range from days_min to days_max, equal when it is exact. To summarize many appeals, compute the median twice: once from every days_min and once from every days_max, counting a missing days_max as longer than any other. Report both, or say that a finding holds at both ends. Leaving out the durations that are not exact leaves out the longer cases.',
+                         "It starts at the filing date in the court's index when there is one (cases filed from 2010 through 2025), and ends at the first final decision. The court's closing date is used only as the latest the end could be, so time spent on an appeal to the Supreme Court is never counted. start and end give each end's earliest and latest possible day, and the field each came from.",
+                         "A first final decision dated more than six months after the court's index closed the case cannot be the decision that ended it, so the duration is then at most the time to the closing date.",
                          'The end is never extended to today.',
-                         "Without a filing date stated to the day, the duration starts at the town's decision when that is dated to the day: a closed start marked inferred (start.inferred). It lengthens the duration by the days until the appeal was filed, usually under 30, the appeal period. It is used even when the appeal was dismissed as untimely, since the permit was in doubt from the town's decision; filter on dismissal_basis to leave those out."])
+                         "Without a filing date stated to the day, the duration starts at the town's decision when that is dated to the day (start.earliest_from is town_decision_date). It lengthens the duration by the days until the appeal was filed, usually under 30, the appeal period. It is used even when the appeal was dismissed as untimely, since the permit was in doubt from the town's decision; filter on dismissal_basis to leave those out."])
+END_DATE_VS_COURT = Derive('end_date_vs_court', topics.COURT, label='First final decision vs the court\'s closing date',
+                          type=OneOf({'same': 'The court closed the case within a week of the first final decision.',
+                                      'court later': 'The court closed the case more than a week after the first '
+                                                     'final decision, usually because the case went on, such as to '
+                                                     'the Supreme Court and back.',
+                                      'court earlier': 'The court closed the case more than a week before the date of '
+                                                       'the first final decision: usually the judge ruled from the '
+                                                       'bench at trial and signed the judgment order later. Otherwise '
+                                                       'the decision date may be wrong.'}, not_stated=True),
+                          inputs=[F.final_decision_date, F.court_closed], fn=end_date_vs_court,
+                          notes=['"not stated" when either date is missing or not known to the day. The court\'s '
+                                 'index covers cases filed from 2010 through 2025.'])
 LAST_PERMISSION = Derive('last_permission', topics.COURT, label='Last observed permission',
                          type=OneOf({'allowed': 'The project may go ahead as proposed.',
                                      'allowed with conditions': 'The project may go ahead with conditions.',
@@ -308,5 +370,6 @@ WHAT_WAS_CENTRAL = Derive('what_was_central', topics.GROUNDS, label='What was ce
                                  'When the documents don\'t say what the appellant argued, "other questions only" can still be '
                                  'known (an appeal dismissed as untimely, say); otherwise it is "not stated".'])
 
-ALL = [IN_SCOPE, UNITS_VS_TOWN, UNITS_VS_APPLICATION, COURT_CHANGED_OUTCOME, UNIT_CHANGE, DURATION, LAST_PERMISSION, APPELLANT_MIX, JUDGMENT_CENTRAL, JUDGMENT_AT_ISSUE, WHAT_WAS_CENTRAL,
+ALL = [IN_SCOPE, UNITS_VS_TOWN, UNITS_VS_APPLICATION, COURT_CHANGED_OUTCOME, UNIT_CHANGE, DURATION, END_DATE_VS_COURT,
+       LAST_PERMISSION, APPELLANT_MIX, JUDGMENT_CENTRAL, JUDGMENT_AT_ISSUE, WHAT_WAS_CENTRAL,
        DISCRETION_AT_ISSUE, DISCRETION_DECIDED]

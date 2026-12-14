@@ -3,7 +3,9 @@
 We study appeals of town decisions about new housing heard by the Vermont
 Superior Court, Environmental Division. The court publishes its decisions as
 PDFs. This project turns them into one row of research data per docket, and
-every answer carries a quote from the decision it came from.
+every answer read from a decision carries a quote from it. Filing and closing
+dates also come from the court's own case index, which covers cases filed from
+2010 through 2025.
 
 Every extraction question is listed in [docs/PIPELINE.md](docs/PIPELINE.md).
 The research questions that shaped what we extract, and the columns and queries

@@ -235,7 +235,7 @@ ORDER BY 2 DESC
 
 ## How long
 
-Days from filing (or the town's decision, when no filing date is stated) to the court's first decision that leaves nothing pending.
+Days from filing (or the town's decision, when no filing date is stated) to the court's first decision that leaves nothing pending. Each duration is a range from `duration_days_min` to `duration_days_max`; a median over many appeals is a range too, computed once from each.
 
 Columns that answer it:
 
@@ -243,15 +243,19 @@ Columns that answer it:
 - `final_decision_date`: Date of the first final decision
 - `latest_order_date`: Date of the latest order
 
-**How long do appeals take? (median days by filing year; exact durations and lower bounds kept apart)**
+**How long do appeals take? (the median as a range, by filing year: from every shortest duration and from every longest, an unknown longest counted as longer than any other)**
 
 ```sql
-SELECT left(duration_start_date, 4) AS filed, duration_kind AS kind, count(*) AS appeals, median(duration_days) AS median_days
+SELECT left(duration_start_latest, 4) AS filed, count(*) AS appeals,
+       median(coalesce(duration_days_min, 0)) AS median_at_least,
+       quantile_disc(coalesce(duration_days_max, 1000000), 0.5) AS median_at_most
 FROM appeals
 WHERE duration_kind <> 'unknown'
 GROUP BY ALL
 ORDER BY ALL
 ```
+
+A `median_at_most` of 1000000 means more than half the appeals that year have no known longest duration.
 
 ## What it cost the housing
 

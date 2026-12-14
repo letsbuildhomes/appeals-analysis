@@ -326,7 +326,10 @@ class Field(Node):
     Sources, in order: the step's answer at `path` (when the step ran and its
     quotes check out), then the scan's most likely answer to `scan`, then "not stated".
     A yes/no set takes each item from its own step: `steps` maps item keys to steps.
-    `from_docket` instead computes the value from the docket number, in code.
+    `from_docket` instead computes the value from the docket number, in code. With `lookup`, it looks the number
+    up in that data file, such as the court index; `data` is the file's digest, so a new copy changes the graph.
+    `document_date`: the value is the date a document in the docket was signed. A date exactly one year before the
+    quoted document was posted is a misprinted year, and the posting year is used.
     `per_item`, for a for-each step: a function (item, answer) turning one iteration into the
     field's list entries; `path` then names the quoted answer that must check out.
     `vouched_by`: for a value at `path` that is not quoted itself, the path of the quoted answer
@@ -348,6 +351,9 @@ class Field(Node):
     steps: dict = field(default_factory=dict)
     path: str | None = None
     from_docket: Callable | None = None
+    lookup: str = ''
+    data: str = ''
+    document_date: bool = False
     per_item: Callable | None = None
     vouched_by: str | None = None
     vouchers: dict = field(default_factory=dict)
@@ -372,7 +378,7 @@ class Field(Node):
 
     def describe(self):
         if self.from_docket:
-            rule = 'computed from the docket number'
+            rule = f'looked up by docket number in the {self.lookup}' if self.lookup else 'computed from the docket number'
         elif self.per_item:
             rule = (f'one entry per {self.step.for_each[1]} item the step was asked about, from its answer '
                     f'when {self.path} has a verified quote')
@@ -393,6 +399,8 @@ class Field(Node):
             rule = 'the scan\'s most likely answer'
         if self.not_stated_if:
             rule += f'; "not stated" when {self.not_stated_if.text()}'
+        if self.document_date:
+            rule += '; a date exactly one year before the quoted document was posted takes the posting year'
         # A record that a rule can make moot is "not stated" as a whole, not item by item.
         declared = OrNotStated(self.type) if self.not_stated_if and isinstance(self.type, Record) else self.type
         d = super().describe() | {
@@ -408,6 +416,8 @@ class Field(Node):
             'rule': rule, 'notes': self.notes}
         if self.from_docket:
             d['source'] = textwrap.dedent(inspect.getsource(self.from_docket))
+        if self.data:
+            d['data'] = self.data
         if self.per_item:
             d['source'] = textwrap.dedent(inspect.getsource(self.per_item))
         return d

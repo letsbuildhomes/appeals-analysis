@@ -12,6 +12,7 @@ Each layer reads only the records above it and returns one plain record:
 
 The executor (run.py) calls these in order and stores what they return.
 """
+from datetime import date
 import re
 
 from appeals.graph import expr as E
@@ -207,20 +208,25 @@ def _scan_answer(scan, question):
     return best, dist.get(best)
 
 
-def resolve(pipeline, scan, steps, number=None):
-    """One settled value per field: the step's verified answer, else the scan's, else "not stated"."""
+def resolve(pipeline, scan, steps, number=None, posted=None):
+    """One settled value per field: the step's verified answer, else the scan's, else "not stated".
+
+    `posted` maps each document's number in the docket to the day it was posted, for dates of the court's own
+    documents (Field.document_date)."""
     answers = {sid: r.get('answer') for sid, r in steps.items() if r.get('answer') is not None}
     facts = {}
     for f in pipeline.fields:
         if f.from_docket:
             facts[f.id] = {'answer': f.from_docket(number) if number else NOT_STATED, 'quotes': [],
-                           'source': 'docket number', 'probability': None, 'conflict': False}
+                           'source': f.lookup or 'docket number', 'probability': None, 'conflict': False}
         elif f.per_item:
             facts[f.id] = _resolve_each(f, steps)
         elif f.steps:
             facts[f.id] = _resolve_set(f, scan, steps)
         else:
             facts[f.id] = _resolve_one(f, scan, steps)
+        if f.document_date:
+            _correct_year(facts[f.id], posted or {})
         if f.not_stated_if is not None:
             trace = []
             if f.not_stated_if.evaluate(E.Context(scan=scan, thresholds=pipeline.thresholds, steps=answers,
@@ -229,6 +235,25 @@ def resolve(pipeline, scan, steps, number=None):
                                'conflict': False, 'note': f'not stated because {f.not_stated_if.text()}',
                                'overridden': facts[f.id]['answer']}
     return facts
+
+
+def _correct_year(fact, posted):
+    """A document dated a year before it was posted, give or take three days, had its year misprinted, such as a
+    decision signed "January 5, 2015" and posted on January 5, 2016. Unless a quoted document was posted within
+    two months after the date as stated, take the posting year."""
+    stated = fact['answer']
+    if not (isinstance(stated, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', stated)):
+        return
+    day = date.fromisoformat(stated)
+    try:
+        next_year = day.replace(year=day.year + 1)
+    except ValueError:                                   # February 29
+        return
+    days = [date.fromisoformat(posted[q['doc']]) for q in fact['quotes']
+            if q.get('verified') and posted.get(q.get('doc'))]
+    if days and not any(0 <= (p - day).days <= 60 for p in days) and any(abs((p - next_year).days) <= 3 for p in days):
+        fact.update(answer=next_year.isoformat(), stated=stated,
+                    note=f'stated as {stated}, a year before the document was posted: the year is a misprint')
 
 
 def _resolve_one(f, scan, steps):

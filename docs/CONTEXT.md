@@ -23,10 +23,14 @@ are in [RESEARCH-QUESTIONS.md](RESEARCH-QUESTIONS.md). They guided what we
 extract, but the pipeline's output is a general set of facts about each docket,
 and the MCP server lets users ask their own questions of it.
 
-The decisions are the only source, which sets hard limits on what can be
-claimed:
-- appeals that left no published decision are invisible;
-- a missing final decision doesn't prove a case is still open;
+The decisions are the source of every answer except the court's own filing
+and closing dates, which come from its case index (cases filed 2010–2025,
+provided by the Vermont Judiciary; see [PIPELINE.md](PIPELINE.md)). That
+sets hard limits on what can be claimed:
+- appeals that left no published decision are not described, though the
+  index lists them for 2010–2025;
+- before 2010 and after 2025, a missing final decision doesn't prove a case
+  is still open;
 - nothing here shows whether homes were built.
 
 ## The corpus
@@ -135,3 +139,10 @@ reproduction) solved problems this rewrite deliberately doesn't have.
 - **The answer key** was labeled by model agents and corrected by adjudication;
   [IMPROVING.md](IMPROVING.md) says how, and how passes are run and judged.
 - **The corpus is rescanned only in the production run**, never while iterating.
+- **The court's case index is a second, public source**, for dates only. Its
+  filing date is preferred to the decisions'. Its closing date sits beside the
+  first final decision and is only ever the latest a duration's end could be,
+  so durations never include time at the Supreme Court.
+- **Durations are ranges** (`days_min` to `days_max`), so uncertain dates are
+  carried into any analysis rather than dropped. A final decision dated more
+  than six months after the court closed the case is not taken as the end.

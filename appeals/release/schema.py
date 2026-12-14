@@ -34,7 +34,8 @@ from appeals.graph.values import NOT_STATED, OUT_OF_SCOPE
 # The tables every release has, whatever the graph, and their fixed columns. A node may not take these names.
 APPEAL_COLUMNS = ['docket', 'documents', 'first_posted', 'last_posted']
 ALL_DOCKET_COLUMNS = ['docket', 'in_scope', 'documents', 'first_posted', 'last_posted']
-FIXED_TABLES = {'appeals', 'all_dockets', 'documents', 'all_documents', 'docket_links', 'all_docket_links'}
+FIXED_TABLES = {'appeals', 'all_dockets', 'documents', 'all_documents', 'docket_links', 'all_docket_links',
+                'court_cases'}
 PRECISION = {'day': 'Stated to the day (YYYY-MM-DD).', 'month': 'Stated to the month (YYYY-MM).',
              'year': 'Stated to the year (YYYY).'}
 

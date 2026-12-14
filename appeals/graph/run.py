@@ -137,9 +137,10 @@ class Runner:
             self.log(f'  {number}: stopped after {self.stop_after}')
             return
 
-        facts = layers.resolve(p, scan, results, number)
-        self._save(run_id, number, 'facts', 'facts', key_of('facts', self.description['hash'], number, scan, results),
-                   facts)
+        posted = {d.n: d.posted for d in docket.documents if d.posted}
+        facts = layers.resolve(p, scan, results, number, posted)
+        self._save(run_id, number, 'facts', 'facts',
+                   key_of('facts', self.description['hash'], number, scan, results, posted), facts)
         derived = layers.derive(p, facts)
         self._save(run_id, number, 'derive', 'derive', key_of('derive', self.description['hash'], facts), derived)
         row = layers.row(p, number, facts, derived)

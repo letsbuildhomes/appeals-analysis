@@ -17,6 +17,8 @@ HOW_TO_WORK = [
     'Always say how many appeals you counted and how many were "not stated". Keep "not stated" (and NULL) separate '
     'from "no" and from zero, and give shares of the known answers next to the number known.',
     'Before adding up units or lots, check docket_links: appeals that share a decision may describe the same project.',
+    'The appeals are those with a published decision. For how many cases the court heard, including those that left '
+    'no decision, use court_cases, the court\'s own index of cases filed from 2010 through 2025.',
     'Use docket to read a few dockets in full, with the passages of the decisions behind each answer and links to '
     'the PDFs. It is for individual cases, not for bulk analysis. Each appeal also has a web page (web_pages): '
     'link the user to it whenever you discuss a case.',

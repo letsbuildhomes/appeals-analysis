@@ -67,7 +67,7 @@ function story() {
   if (data.in_scope !== true) return '';
   const town = fact('town_decision'), court = fact('court_result'), ended = known('how_ended');
   const townDate = known('town_decision_date'), courtDate = known('final_decision_date');
-  const filed = known('filing_date') || known('docket_filing');
+  const filed = known('court_filed') || known('filing_date') || known('docket_filing');
   const mix = known('appellant_mix');
   const cell = (label, f, sub) => `<div class="beat">
       <p class="label">${label}</p>
@@ -91,7 +91,7 @@ function story() {
     <div class="figures">
       <div class="figure"><p class="label">How long it took</p>
         <p class="figure-value">${esc(took || 'Not known')}</p>${about ? `<p class="beat-sub">${esc(about)}</p>` : ''}
-        ${duration && duration.days ? `<span class="span-bar ${duration.bound === 'at least' ? 'open' : ''}" style="--w:${Math.min(100, 6 + duration.days / 18)}%" aria-hidden="true"><i></i></span>` : ''}</div>
+        ${duration && duration.days ? `<span class="span-bar ${duration.bound !== 'exact' ? 'open' : ''}" style="--w:${Math.min(100, 6 + duration.days / 18)}%" aria-hidden="true"><i></i></span>` : ''}</div>
       ${units.some((u) => u && u.known) ? `<div class="figure"><p class="label">New homes</p>
         <div class="units">${units.map((u, i) => `<span class="unit"><b>${esc(u && u.known ? u.value : '–')}</b>${['proposed', 'town approved', 'court approved'][i]}</span>`).join('<span class="unit-arrow" aria-hidden="true">→</span>')}</div>
         ${lots && lots.value !== '0' ? `<p class="beat-sub">and ${esc(lots.value)} new housing ${lots.value === '1' ? 'lot' : 'lots'}</p>` : ''}</div>` : ''}

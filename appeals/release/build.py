@@ -30,6 +30,7 @@ import tempfile
 
 import duckdb
 
+from appeals.codebook import court
 from appeals.graph.values import OUT_OF_SCOPE, from_description
 from appeals.ingest.dockets import docket_documents
 from appeals.release import catalog, schema
@@ -76,6 +77,10 @@ def build(store, run_id, root, test=False, tags=(), version=None, log=print):
         layout = schema.layout(description)
     except schema.LayoutError as error:
         raise BuildError(str(error)) from None
+
+    digests = {n['data'] for n in description['nodes'] if n.get('data')}
+    if digests and digests != {court.DIGEST}:
+        raise BuildError(f'the court index has changed since run {run_id}: run the pipeline again before releasing')
 
     records = _records(store, run_id)
     _validate(description, layout, records)
@@ -230,13 +235,28 @@ def _write_data(store, description, layout, records, folder):
         _insert(con, folder, 'all_docket_links', link_columns, links)
         con.execute('CREATE VIEW docket_links AS SELECT * FROM all_docket_links WHERE docket IN (SELECT docket FROM '
                     'appeals) AND linked_docket IN (SELECT docket FROM appeals)')
-        counts = {name: con.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]
-                  for name in ['appeals', 'all_dockets', *long, 'documents', 'all_documents', 'docket_links',
-                               'all_docket_links']}
+        tables = ['appeals', 'all_dockets', *long, 'documents', 'all_documents', 'docket_links', 'all_docket_links']
+        if any(n.get('data') == court.DIGEST for n in description['nodes']):
+            _write_court_cases(con, folder, rows_all)
+            tables.append('court_cases')
+        counts = {name: con.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0] for name in tables}
         con.execute('CHECKPOINT')
         return counts
     finally:
         con.close()
+
+
+def _write_court_cases(con, folder, rows_all):
+    """Every case in the court's index, with whether this data has a docket for it and whether that is in scope."""
+    in_scope = {row[0]: row[1] for row in rows_all}
+    columns = [('docket', 'VARCHAR'), ('case_number', 'VARCHAR'), ('title', 'VARCHAR'), ('case_type', 'VARCHAR'),
+               ('case_subtype', 'VARCHAR'), ('filed', 'DATE'), ('closed', 'DATE'), ('closure', 'VARCHAR'),
+               ('published', 'BOOLEAN'), ('in_scope', 'BOOLEAN')]
+    rows = [(c['docket'], c['case_number'], c['title'], c['case_type'], c['case_subtype'] or None, c['filed'],
+             c['closed'] or None, court.CLOSURE.get(c['closure']), c['docket'] in in_scope, in_scope.get(c['docket']))
+            for c in court.CASES]
+    _create(con, 'court_cases', columns)
+    _insert(con, folder, 'court_cases', columns, rows)
 
 
 def _reported(record, nid):

@@ -132,24 +132,38 @@ def _value(column, value):
 
 
 def _duration(d, answers):
-    kind, days = answers.get('duration_kind'), answers.get('duration_days')
-    if days is None or kind in (None, 'unknown', NOT_STATED):
+    kind = answers.get('duration_kind')
+    low, high = answers.get('duration_days_min'), answers.get('duration_days_max')
+    if kind in (None, 'unknown', NOT_STATED) or (low is None and high is None):
         return {'value': 'Not known', 'known': False,
                 'meaning': 'An end of the case is missing from the decisions, so its length is not known.'}
 
-    def end(side):
-        date = say_date(answers.get(f'duration_{side}_date'), answers.get(f'duration_{side}_date_precision'))
-        source = answers.get(f'duration_{side}_from')
-        source = _lower(d.column_label(source)) if source else None
-        inferred = ', inferred' if answers.get(f'duration_{side}_inferred') else ''
-        return f'{date} ({source}{inferred})' if source else date
+    def source(side, bound):
+        name = answers.get(f'duration_{side}_{bound}_from')
+        return _lower(d.column_label(name)) if name else None
 
-    spoken = f'{days:,} days' + (f' ({_years(days)})' if _years(days) else '')
-    out = {'value': f'At least {spoken}' if kind == 'at least' else spoken, 'known': True,
-           'detail': f'From {end("start")} to {end("end")}.', 'days': days, 'bound': kind}
+    def end(side):
+        early, late = answers.get(f'duration_{side}_earliest'), answers.get(f'duration_{side}_latest')
+        said = lambda bound, value: f'{say_date(value)} ({source(side, bound)})'  # noqa: E731
+        if early and late:
+            return said('earliest', early) if early == late else (f'between {said("earliest", early)} and '
+                                                                    f'{said("latest", late)}')
+        return f'no later than {said("latest", late)}' if late else f'no earlier than {said("earliest", early)}'
+
+    def spoken(days):
+        return f'{days:,} days' + (f' ({_years(days)})' if _years(days) else '')
+
+    if kind == 'between':
+        about = ' to '.join(_years(n).removeprefix('about ') for n in (low, high) if _years(n))
+        value = f'{low:,} to {high:,} days' + (f' (about {about})' if about else '')
+    else:
+        value = {'exact': spoken(low), 'at least': f'At least {spoken(low or 0)}',
+                 'at most': f'At most {spoken(high or 0)}'}[kind]
+    out = {'value': value, 'known': True, 'detail': f'From {end("start")} to {end("end")}.',
+           'days': low if low is not None else high, 'bound': kind}
     meaning = (d.columns.get('duration_kind', {}).get('options') or {}).get(kind)
     if meaning:
-        out['meaning'] = meaning
+        out['meaning'] = _plain(meaning)
     return out
 
 

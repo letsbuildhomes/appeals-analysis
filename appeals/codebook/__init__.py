@@ -16,7 +16,8 @@ def build(thresholds):
         name='housing-appeals',
         description=('Appeals of Vermont town land-use decisions about new housing, heard by the Vermont '
                      'Superior Court, Environmental Division, as seen through its published decisions: '
-                     'one row per appeal, every answer drawn from the decisions themselves.'),
+                     'one row per appeal, every answer drawn from the decisions themselves except the '
+                     'court\'s own filing and closing dates, which come from its case index.'),
         scan=Scan('scan', None, questions=questions.ALL),
         gates=gates.ALL,
         base=steps.base,

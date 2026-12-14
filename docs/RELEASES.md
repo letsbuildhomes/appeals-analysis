@@ -102,6 +102,7 @@ The tables:
 | `docket_links` | Appeals that share a decision, which often means the same project |
 | `all_dockets` | Every docket the run covered, in scope or not: `in_scope` (NULL when it couldn't be determined), document count and dates, and the scope columns |
 | `all_documents`, `all_docket_links` | `documents` and `docket_links` for every docket |
+| `court_cases` | The court's own case index: every case filed from 2010 through 2025, with its filing and closing dates, how it closed, whether this data has a docket for it (`published`) and whether that docket is in scope. Written when the run's graph reads the index, from the same copy |
 
 A docket whose run failed is in `all_dockets` with `in_scope` NULL, and
 `overview` counts it as not determined.

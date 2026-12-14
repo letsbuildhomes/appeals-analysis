@@ -27,8 +27,11 @@ CONVENTIONS = [
     'Stays and changes to the housing count only when the court imposed them. Changes the town made belong to the '
     'town\'s decision.',
     # What the source cannot show
-    'The court\'s published decisions are the only source. Appeals that left no published decision are invisible.',
-    'A missing final decision does not prove a case is still open.',
+    'The court\'s published decisions are the source of every answer except the court\'s own filing and closing '
+    'dates, which come from its case index of cases filed from 2010 through 2025. Appeals that left no published '
+    'decision are not among the appeals; the court_cases table lists every case in the index, with or without one.',
+    'A missing final decision does not prove a case is still open. For cases filed from 2010 through 2025, the '
+    'court\'s index says whether and when the case closed.',
     'Nothing here shows whether homes were built, or whether an appeal delayed construction.',
     'Supreme Court proceedings are not followed: a case ends at the Environmental Division\'s first final decision.',
 ]
@@ -40,6 +43,8 @@ METHOD = [
     'AI models read every docket. A first read sorted out which dockets are appeals of town decisions about new '
     'housing. For those appeals, a second model answered one small question at a time, and had to point to the '
     'passage of the decision each answer rests on; code checked every passage against the decision\'s text.',
+    'The court\'s filing and closing dates come from its case index, which the Vermont Judiciary provided for cases '
+    'filed from 2010 through 2025, matched to each docket by its number.',
     'Code, not a model, combined the answers into the facts published here, such as durations and changes in units.',
     'Dockets that are not appeals about new housing were set aside after the first read: only whether they are in '
     'scope, and why, is recorded for them.',

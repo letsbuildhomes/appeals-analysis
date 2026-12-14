@@ -42,6 +42,20 @@ FIXED_COLUMNS = {
         'shared_documents': 'How many documents the two share.',
     },
 }
+FIXED_COLUMNS['court_cases'] = {
+    'docket': 'The case number, written as the docket columns of the other tables write it.',
+    'case_number': 'The case number as the court wrote it.',
+    'title': 'The court\'s short title for the case, such as "Keenan 2-Lot Subdivision & PRD".',
+    'case_type': 'The court\'s case type, such as "Municipal De Novo Appeal" or "Municipal Enforcement".',
+    'case_subtype': 'The court\'s case subtype, where it gives one. NULL otherwise.',
+    'filed': 'When the case was filed.',
+    'closed': 'When the court closed the case. NULL when it had not closed.',
+    'closure': '"after a trial" or "without a trial", as the court records it. NULL when it had not closed.',
+    'published': 'Whether this data has a docket for the case: true when the court published at least one '
+                 'decision in it.',
+    'in_scope': 'Whether that docket is an appeal about new housing (it is in appeals). NULL when the case has no '
+                'published decision, so whether it concerned new housing is not known.',
+}
 FIXED_COLUMNS['all_documents'] = FIXED_COLUMNS['documents']
 FIXED_COLUMNS['all_docket_links'] = {**FIXED_COLUMNS['docket_links'], 'docket': 'A docket, in scope or not.',
                                      'linked_docket': 'Another docket that shares at least one document with it, in '
@@ -60,6 +74,11 @@ TABLE_TEXT = {
                     'scope or the court\'s whole caseload.'),
     'all_documents': ('one row per docket and document',
                       'The documents table for every docket, in scope or not. Use it only for dockets out of scope.'),
+    'court_cases': ('one row per case the court filed from 2010 through 2025',
+                    'The court\'s own case index, provided by the Vermont Judiciary: every case of every type, '
+                    'including the many that left no published decision. Use it to count the cases the court heard, '
+                    'and to compare the appeals in this data with those it is missing. The court applies "trial" '
+                    'loosely: some cases it lists as closed after a trial closed within days of filing.'),
     'all_docket_links': ('one row per pair of dockets sharing a document',
                          'The docket_links table for every docket, in scope or not. Use it only for dockets out of '
                          'scope.'),
@@ -208,6 +227,16 @@ def tables(con, description, layout):
         grain, text = TABLE_TEXT[name]
         out.append({'name': name, 'grain': grain, 'description': text, 'population': EVERYONE,
                     'columns': [{'name': c, 'meaning': m} for c, m in FIXED_COLUMNS[name].items()],
+                    'out_of_scope': True})
+    if _scalar(con, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'court_cases'"):
+        grain, text = TABLE_TEXT['court_cases']
+        columns = [{'name': c, 'meaning': m} for c, m in FIXED_COLUMNS['court_cases'].items()]
+        for c in columns:
+            if c['name'] in ('case_type', 'closure', 'published', 'in_scope'):
+                c['profile'] = {'values': _pairs(con, f'SELECT {_q(c["name"])}, count(*) FROM court_cases '
+                                                      'GROUP BY 1 ORDER BY 2 DESC')}
+        out.append({'name': 'court_cases', 'grain': grain, 'description': text,
+                    'population': 'every case the court filed from 2010 through 2025', 'columns': columns,
                     'out_of_scope': True})
     return out
 

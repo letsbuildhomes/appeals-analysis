@@ -62,6 +62,22 @@ dropped, and the entry keeps a note with the date as listed; the listing has
 at least one such typo ("03/31/0022"). Saved snapshots are parsed again on
 every ingest, so a parser fix reaches entries already stored.
 
+### The court's case index
+
+The Vermont Judiciary provided the Environmental Division's case index on
+request: every case filed from 2010 through 2025, with its filing date, short
+title, case type, closing date and whether it closed after a trial. It lives in
+the codebook as `appeals/codebook/court_cases.tsv`, beside the town list, so
+every run reads the same copy; `scripts/court_index.py` writes it from the
+court's spreadsheet when a new copy arrives. Case numbers are written the way
+docket numbers are (`21-ENV-00012`, `1-1-10 Vtec`).
+
+The index is a second source, for dates only: the graph looks each docket up
+by its number (`court_filed`, `court_closed`, `court_closure`), and the
+releases publish the whole index as `court_cases`. Each lookup field carries
+the file's digest in the graph description, so a new copy changes the graph,
+and a release refuses a run made with an older copy.
+
 ### Documents
 
 - Each PDF is stored once under the SHA-256 of its bytes. A file must look
@@ -219,6 +235,7 @@ not part of S1: one decision often grants several, so it is asked as a set
 | F1 | Does a document state the date the appeal was filed? If so, what is it? (`filing_date`) | yes · no → date + precision | Scan (Choice); value from L2a | `duration` |
 | `earliest_event` | If not, the earliest dated event showing the appeal existed | date + precision | L2b (LLM value) | `duration` |
 | `docket_filing` | The month or year the docket number gives | date + precision | code, from the docket number | `duration` |
+| `court_filed` | The filing date in the court's index | date · not stated | code, looked up in the court index | `duration` |
 
 ### The town's decision
 
@@ -311,9 +328,28 @@ coming up. `discretion_at_issue` and `discretion_decided` come from G5 and its f
 | `final_decision_date` | Date of the court's first decision leaving nothing pending | date + precision | L5e (chained after L5a) | `duration` |
 | `outcome_changed_later` | Did a later decision of the court in this docket (after a Supreme Court remand, or on reconsideration) change the first final decision's outcome? | yes · no · not stated | L5g | — |
 | `latest_order_date` | If no decision ends the docket: date of the latest order | date + precision | L5f | `duration` |
+| `court_closed` | The closing date in the court's index | date · not stated | code, looked up in the court index | `duration`, `end_date_vs_court` |
+| `court_closure` | How the court's index says the case closed | after a trial · without a trial · not stated | code, looked up in the court index | — |
 
 The scan reads the whole docket at once, so C2–C5 describe the docket as a
 whole.
+
+**Misprinted years.** Judges sometimes sign a decision with the previous year.
+`final_decision_date` and `latest_order_date` are the dates documents were
+signed, so code compares each with the day the quoted
+document was posted: a date one year before the posting, give or take three
+days, takes the posting year, unless a quoted document was posted within two
+months after the date as stated. The fact keeps the date as stated and a note.
+
+**The court's closing date** is when the court finished with the case. It
+usually matches the first final decision, but it comes later when the case
+went on, such as to the Supreme Court and back, and a little earlier when the
+judge ruled from the bench at trial and signed the judgment order afterwards.
+The duration therefore ends at the first final decision, and uses the closing
+date only as the latest the end could be: when the decisions show no final
+decision, or when the decision found is dated more than six months after the
+closing, too late to be the one that ended the case. `end_date_vs_court` flags
+the dockets where the two differ by more than a week.
 
 ### Units added
 
@@ -485,7 +521,8 @@ it was dismissed.
 | `in_scope` | In scope | S1–S4 (L1's answers when it ran) |
 | `court_changed_outcome` | Whether the court ended somewhere different from the town: outcomes compared without their conditions | C3, C4 and U4, against T1 |
 | `unit_change` | Change in units added: against the town (court approved − town approved) and against the application (court approved − proposed, or the part under appeal when the appeal covered only part); U4 and U5 give the direction when counts aren't stated | U1, U2, U4, U5, `units_added_town_approved`, `units_added_court_approved` |
-| `duration` | Duration in days, exact or at least, with each end recorded as closed or open and whether it is inferred. Start: the filing date (F1) when stated to the day; else the town's decision date when stated to the day and not after the latest possible filing day, as a closed start marked inferred; else the earliest of the latest possible days of the filing date, the earliest event and the docket number. End: the first final decision's earliest possible day, else the latest order's | `filing_date`, `earliest_event`, `docket_filing`, `town_decision_date`, `final_decision_date`, `latest_order_date` |
+| `duration` | Duration in days, as a range: the kind (exact, between, at least, at most or unknown), the fewest and most days (`days_min`, `days_max`), and each end's earliest and latest possible day with the field each came from. Start: the court's filing date, else the filing date (F1) when stated to the day; else the town's decision date when stated to the day and not after the latest possible filing day; else from the earliest to the latest possible filing day that the filing date, the earliest event, the docket number and a town decision known to the month allow. End: the first final decision, over the days its date allows; when it is more than six months after the court's closing date, or there is none, no later than the closing date and no earlier than the latest order; else no earlier than the latest order, with no latest day. The fewest days run from the latest start to the earliest end, the most from the earliest start to the latest end | `court_filed`, `filing_date`, `earliest_event`, `docket_filing`, `town_decision_date`, `final_decision_date`, `court_closed`, `latest_order_date` |
+| `end_date_vs_court` | The first final decision against the court's closing date: same (within a week), court later, court earlier, or not stated when either is missing or not to the day | `final_decision_date`, `court_closed` |
 | `last_permission` | Last observed permission: the court's result, or else the town's decision | C4, T1 |
 | `appellant_mix` | Appellant mix, folding groups of neighbors into neighbors; the count is unknown when A1 is no or any appellant is a group of neighbors. Representation counts each appellant once and covers the appellants L4b asked about (representation_of) | A1, `appellants`, `appellant_lawyers` |
 | `judgment_central` | A judgment standard was central: any kind of G2 at "decided, disputed" | G2 |
