@@ -308,6 +308,32 @@ def test_a_docket_page_reads_as_plain_facts(released):
     assert {a['slug'] for a in listed['appeals']} == {'12-1-20-vtec', '13-1-20-vtec'}
 
 
+def test_each_kind_of_duration_reads_as_a_sentence():
+    from appeals.release import view
+
+    class Labels:
+        columns = {}
+
+        def column_label(self, name):
+            return name.replace('_', ' ')
+
+    def said(kind, low, high, end=('2026-04-02', '2026-04-22')):
+        answers = {'duration_kind': kind, 'duration_days_min': low, 'duration_days_max': high,
+                   'duration_start_earliest': '2025-10-07', 'duration_start_latest': '2025-10-07',
+                   'duration_start_earliest_from': 'court_filed', 'duration_start_latest_from': 'court_filed',
+                   'duration_end_earliest': end[0], 'duration_end_latest': end[1],
+                   'duration_end_earliest_from': 'latest_order_date', 'duration_end_latest_from': 'court_closed'}
+        return view._duration(Labels(), answers)
+
+    assert said('between', 177, 197)['value'] == '177 to 197 days (about 6 months)'
+    assert said('between', 300, 400)['value'] == '300 to 400 days (about 10 months to 1 year)'
+    assert said('exact', 293, 293)['value'] == '293 days (about 10 months)'
+    assert said('at least', 798, None, (None, None))['value'].startswith('At least 798 days')
+    at_most = said('at most', None, 120, (None, '2017-02-08'))
+    assert at_most['value'] == 'At most 120 days (about 4 months)' and at_most['days'] == 120
+    assert at_most['detail'].endswith('to no later than February 8, 2017 (court closed).')
+
+
 def test_a_release_is_built_on_a_day_in_vermont():
     assert read.built_on('2026-10-19T03:30:00+00:00') == 'October 18, 2026'
     assert read.built_on('2026-10-19T05:51:52+00:00') == 'October 19, 2026'

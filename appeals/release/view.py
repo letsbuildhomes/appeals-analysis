@@ -154,11 +154,12 @@ def _duration(d, answers):
         return f'{days:,} days' + (f' ({_years(days)})' if _years(days) else '')
 
     if kind == 'between':
-        about = ' to '.join(_years(n).removeprefix('about ') for n in (low, high) if _years(n))
-        value = f'{low:,} to {high:,} days' + (f' (about {about})' if about else '')
+        rough = list(dict.fromkeys(_years(n).removeprefix('about ') for n in (low, high) if _years(n)))
+        value = f'{low:,} to {high:,} days' + (f' (about {" to ".join(rough)})' if rough else '')
+    elif kind == 'at most':
+        value = f'At most {spoken(high)}'
     else:
-        value = {'exact': spoken(low), 'at least': f'At least {spoken(low or 0)}',
-                 'at most': f'At most {spoken(high or 0)}'}[kind]
+        value = f'At least {spoken(low)}' if kind == 'at least' else spoken(low)
     out = {'value': value, 'known': True, 'detail': f'From {end("start")} to {end("end")}.',
            'days': low if low is not None else high, 'bound': kind}
     meaning = (d.columns.get('duration_kind', {}).get('options') or {}).get(kind)
