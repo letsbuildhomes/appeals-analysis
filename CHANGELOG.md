@@ -4,7 +4,9 @@
 
 - Breaking: `duration_days` and the `duration_start_*` and `duration_end_*` columns are gone. Each duration is now
   a range, `duration_days_min` to `duration_days_max`, with `duration_kind` set to exact, between, at least, at most
-  or unknown. Compute medians from both bounds rather than leaving out durations that aren't exact.
+  or unknown. Compute medians from both bounds rather than leaving out durations that aren't exact. Each end's
+  earliest and latest possible days are DATE columns (`duration_start_earliest` and the like), with the field each
+  came from.
 - The court's own case index, which covers cases filed from 2010 through 2025, now gives each appeal its filing date
   (`court_filed`), closing date (`court_closed`) and whether it closed after a trial (`court_closure`).
   `end_date_vs_court` flags appeals whose first final decision and closing date differ by more than a week.
@@ -22,6 +24,10 @@
   appeals that only challenged some conditions or issues.
 - Quotes that differ from the decision only in footnote markers, spacing or the cited page now count. Answers on 34
   appeals that had fallen back to "not stated" or an unchecked guess now come from the decisions.
+- Each appeal's page draws its duration on a calendar, solid where the dates are certain and striped where they only
+  allow a range, with the surrounding dates marked and a caption saying where each end comes from.
+- The MCP `describe` tool gives a field's notes once, on its first column, so describing `duration` is about a
+  quarter as long.
 
 ## v0.0.3 (2026-12-14): subjective arguments, and fixes to scope, endings and stays
 
