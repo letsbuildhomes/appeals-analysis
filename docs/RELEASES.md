@@ -111,10 +111,11 @@ A docket whose run failed is in `all_dockets` with `in_scope` NULL, and
 
 The release code names no field. It lays out tables from the value types in
 the run's stored graph description, with one rule per type. The rules are
-listed at the top of `appeals/release/schema.py`. For example, a date becomes
-the date plus a `_precision` column, a list becomes a long table plus a
-`_count` column, and "not stated" becomes NULL everywhere except as an
-option's value.
+listed at the top of `appeals/release/schema.py`. For example, a date read
+from the documents becomes the date plus a `_precision` column, a day that
+code works out (such as a duration's ends) becomes a DATE column, a list
+becomes a long table plus a `_count` column, and "not stated" becomes NULL
+everywhere except as an option's value.
 
 So changing the codebook changes the next release with no other edits:
 
@@ -165,7 +166,7 @@ release that isn't current.
 | Tool | What it returns |
 |---|---|
 | `overview` | Start here. The version and build date, what the data is, what it covers, how it was made, how reliable it is, the topics, the tables (with the `all_` tables listed apart), the conventions, how to work with the data, the limits, what changed, and `web_pages`: where each appeal's page is |
-| `describe` | Full descriptions of a table, a topic ("Units added"), a field name (`duration`) or named columns. Each has its meaning, options, notes, a profile (counts and how many are known) and tips. With no target, a compact index. Fields and topics match the main tables only; name an `all_` table to see its columns |
+| `describe` | Full descriptions of a table, a topic ("Units added"), a field name (`duration`) or named columns. Each has its meaning, options, notes, a profile (counts and how many are known) and tips. A field's notes come once, on its first column; its other columns point to them. With no target, a compact index. Fields and topics match the main tables only; name an `all_` table to see its columns |
 | `query` | One read-only DuckDB SELECT: at most 1,000 rows, 256 KB and 5 seconds |
 | `docket` | Up to 10 dockets in full: answers, lists, the passages behind them, document links, linked dockets and `page_url`, the docket's page. A docket out of scope has only its scope answers and a note saying so |
 

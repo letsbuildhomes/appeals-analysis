@@ -87,15 +87,17 @@ def test_every_value_type_has_a_place_in_the_tables():
         {'id': 'D', 'kind': 'derive', 'topic': 'court', 'value_type': {'type': 'record', 'fields': {
             'days': {'type': 'count'}, 'start': {'type': 'or not stated', 'value': {'type': 'record', 'fields': {
                 'date': {'type': 'date'}}}}, 'mix': {'type': 'counts by', 'options': {'a': '', 'b': ''}}}}},
+        {'id': 'closed', 'kind': 'derive', 'topic': 'court', 'value_type': {'type': 'day'}},
     ]
     layout = schema.layout({'nodes': nodes})
     assert [c.name for c in layout.wide] == ['kind', 'when', 'when_precision', 'people_count', 'D_days',
-                                             'D_start_date', 'D_start_date_precision']
+                                             'D_start_date', 'D_start_date_precision', 'closed']
+    assert layout.wide[-1].sql == 'DATE' and schema.cell(layout.wide[-1], 'not stated') is None
     assert [(t.name, t.form, [c.name for c in t.columns]) for t in layout.tables] == [
         ('items', 'set', ['item', 'answer']), ('people', 'list', ['ordinal', 'name', 'role']),
         ('D_mix', 'counts', ['option', 'count'])]
     value = {'days': 'not stated', 'start': 'not stated', 'mix': {'a': 2}}
-    assert [schema.cell(c, value) for c in layout.wide[4:]] == [None, None, None]
+    assert [schema.cell(c, value) for c in layout.wide[4:7]] == [None, None, None]
     assert schema.cell(layout.wide[1], '2020-06') == '2020-06' and schema.cell(layout.wide[2], '2020-06') == 'month'
     assert schema.long_rows(layout.tables[1], 'd', 'not stated') == []
     assert schema.long_rows(layout.tables[1], 'd', [{'name': 'Ann', 'role': 'yes'}]) == [('d', 1, 'Ann', 'yes')]
@@ -254,6 +256,10 @@ def test_the_guide_describes_the_data_by_version_and_date(released):
                                                              'court_cases']
     assert 'all_dockets' not in {t['name'] for t in o['tables']}
     assert guide.describe(release, 'court_result')['columns'][0]['options']
+    duration = guide.describe(release, 'duration')['columns']                # a field's notes, once
+    assert len(duration[0]['notes']) > 1 and all(c['notes'] == [f'The notes on {duration[0]["name"]} cover this '
+                                                               'column too.'] for c in duration[1:])
+    assert {c['type'] for c in duration if c['name'].endswith(('_earliest', '_latest'))} == {'DATE'}
     assert 'index' in guide.describe(release)
     assert guide.describe(release, 'The court\'s decision')['columns']        # a topic
     assert {c['table'] for c in guide.describe(release, 'proceeding')['columns']} == {'appeals'}

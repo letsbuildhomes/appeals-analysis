@@ -129,6 +129,25 @@ class DateValue(ValueType):
         return rng.choice([NOT_STATED, f'20{rng.randint(5, 24):02d}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}'])
 
 
+class Day(ValueType):
+    """A calendar day, YYYY-MM-DD, worked out by code rather than read from the documents, or "not stated"."""
+    name = 'day'
+
+    def schema(self):
+        return {'anyOf': [{'type': 'string', 'pattern': r'^\d{4}-\d{2}-\d{2}$'}, {'const': NOT_STATED}]}
+
+    def validate(self, value, path):
+        if value == NOT_STATED:
+            return []
+        why = dates.problem(value) if isinstance(value, str) and len(value) == 10 else 'not a day (YYYY-MM-DD)'
+        if why:
+            return [f'{path}: {why}, or "{NOT_STATED}"; got {value!r}']
+        return []
+
+    def example(self, rng):
+        return rng.choice([NOT_STATED, f'20{rng.randint(5, 24):02d}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}'])
+
+
 class Text(ValueType):
     """Free text. Never scored."""
     name = 'text'
@@ -364,7 +383,8 @@ def make_rng(*seed):
 
 def from_description(d):
     """The value type a `describe()` dict came from, so stored graphs can validate values without the codebook."""
-    simple = {'count': Count, 'integer': Integer, 'true or false': Boolean, 'date': DateValue, 'text': Text, 'name': Name}
+    simple = {'count': Count, 'integer': Integer, 'true or false': Boolean, 'date': DateValue, 'day': Day, 'text': Text,
+              'name': Name}
     kind = d['type']
     if kind == 'name' and 'known' in d:
         return KnownName(d['known']['names'], d['known']['of'])

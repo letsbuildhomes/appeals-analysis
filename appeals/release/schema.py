@@ -8,6 +8,7 @@ field and derived value in the order the graph lists them:
     count, integer an integer column; NULL means not stated
     text, name     a text column; NULL means not stated
     date           the date as stated, plus <name>_precision (day, month or year); NULL means not stated
+    day            a DATE column, for a day code worked out; NULL means not stated
     record         one column per key, named <name>_<key>; a record whose keys all share one
                    set of options (a yes/no set) becomes a long table instead
     or not stated  the inner value's columns, all NULL when the whole value is not stated
@@ -118,6 +119,8 @@ def layout(description):
             return [Column(name, 'BIGINT', node, path, kind)]
         if kind in ('text', 'name'):
             return [Column(name, 'VARCHAR', node, path, kind)]
+        if kind == 'day':
+            return [Column(name, 'DATE', node, path, kind)]
         if kind == 'date':
             return [Column(name, 'VARCHAR', node, path, kind),
                     Column(f'{name}_precision', 'VARCHAR', node, path, 'precision', PRECISION)]

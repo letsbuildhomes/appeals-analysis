@@ -128,11 +128,15 @@ def describe(release, target=None, page=1, per_page=25):
                                                    or str(t.get('topic', '')).casefold() == key):
                 tables_out.append({k: v for k, v in t.items() if k != 'columns'})
         matches += hits
-    seen, unique = set(), []
+    seen, unique, noted = set(), [], {}
     for tn, c in matches:
         if (tn, c['name']) not in seen:
             seen.add((tn, c['name']))
-            unique.append({'table': tn, **c})
+            entry = {'table': tn, **c}
+            first = noted.setdefault((tn, c.get('field')), c['name']) if c.get('notes') else None
+            if first and first != c['name']:            # a field's notes, once: its other columns point to them
+                entry['notes'] = [f'The notes on {first} cover this column too.']
+            unique.append(entry)
     pages = max(1, -(-len(unique) // per_page))
     page = min(max(1, int(page)), pages)
     out = {'version': release.version, 'target': target, 'tables': tables_out,

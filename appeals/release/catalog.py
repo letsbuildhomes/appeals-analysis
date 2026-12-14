@@ -9,7 +9,7 @@ each answer means and never how the pipeline settled it.
 from appeals.graph.values import NOT_STATED
 from appeals.release.read import FORMAT, built_on
 
-NULLABLE = ('count', 'integer', 'text', 'name', 'date')
+NULLABLE = ('count', 'integer', 'text', 'name', 'date', 'day')
 APPEALS = 'appeals in scope'
 EVERYONE = 'all dockets, in scope or not'
 
@@ -123,7 +123,7 @@ def _profile(con, column, table, where='true'):
     elif column.sql == 'BIGINT':
         low, mid, high = con.execute(f'SELECT min({c}), median({c}), max({c}) {base}').fetchone()
         p.update(min=low, median=mid, max=high)
-    elif column.kind == 'date':
+    elif column.kind in ('date', 'day'):
         p.update(earliest=_scalar(con, f'SELECT min({c}) {base}'), latest=_scalar(con, f'SELECT max({c}) {base}'))
     elif column.kind == 'name':
         p['distinct'] = _scalar(con, f'SELECT count(DISTINCT {c}) {base}')

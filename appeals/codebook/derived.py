@@ -10,7 +10,7 @@ from appeals.codebook import fields as F
 from appeals.codebook import steps as L
 from appeals.codebook import topics
 from appeals.graph.nodes import Derive
-from appeals.graph.values import (NOT_STATED, Boolean, Count, CountsBy, DateValue, Integer, OneOf, OrNotStated,
+from appeals.graph.values import (NOT_STATED, Boolean, Count, CountsBy, Day, Integer, OneOf, OrNotStated,
                                   Record, Text, YesNo)
 
 
@@ -238,7 +238,7 @@ UNIT_CHANGE = Derive('unit_change', topics.UNITS, label='Change in units added',
                              F.units_added_under_appeal, UNITS_VS_TOWN, UNITS_VS_APPLICATION], fn=unit_change,
                      notes=['Measured two ways: against what the town approved (vs_town) and against what the application proposed, or the part under appeal (vs_application). Positive means the court allowed more units.',
                             'The directions are units_vs_town and units_vs_application.'])
-SIDE = Record(earliest=DateValue(), latest=DateValue(), earliest_from=Text(), latest_from=Text())
+SIDE = Record(earliest=Day(), latest=Day(), earliest_from=Text(), latest_from=Text())
 DURATION = Derive('duration', topics.COURT, label='Duration in days',
                   type=Record(kind=OneOf({'exact': 'Both ends are known to the day.',
                                           'between': 'The dates allow a range: the case lasted at least the shorter '
@@ -253,6 +253,7 @@ DURATION = Derive('duration', topics.COURT, label='Duration in days',
                           F.final_decision_date, F.court_closed, F.latest_order_date],
                   fn=duration,
                   notes=['Every duration is a range from days_min to days_max, equal when it is exact. To summarize many appeals, compute the median twice: once from every days_min and once from every days_max, counting a missing days_max as longer than any other. Report both, or say that a finding holds at both ends. Leaving out the durations that are not exact leaves out the longer cases.',
+                         "In SQL, over the appeals whose duration_kind isn't 'unknown': median(coalesce(duration_days_min, 0)) for the shorter end, and quantile_disc(coalesce(duration_days_max, 1000000), 0.5) for the longer, where 1000000 means more than half have no known longest duration. A plain median(duration_days_max) skips the appeals with no end found and so understates; a plain median(duration_days_min) skips the one kind with no shortest.",
                          "It starts at the filing date in the court's index when there is one (cases filed from 2010 through 2025), and ends at the first final decision. The court's closing date is used only as the latest the end could be, so time spent on an appeal to the Supreme Court is never counted. start and end give each end's earliest and latest possible day, and the field each came from.",
                          "A first final decision dated more than six months after the court's index closed the case cannot be the decision that ended it, so the duration is then at most the time to the closing date.",
                          'The end is never extended to today.',
