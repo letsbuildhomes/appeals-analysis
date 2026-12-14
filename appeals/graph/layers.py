@@ -120,22 +120,71 @@ def _norm(text):
     return re.sub(r'(\w)- (\w)', r'\1-\2', text)        # a word hyphenated across a line break, as one word
 
 
+def _words(text):
+    """A passage as its words, for matching quotes: case, punctuation and spacing don't count, and an ordinal split by
+    a space ("26 th") is one word."""
+    text = re.sub(r'\b(\d+)\s+(st|nd|rd|th)\b', r'\1\2', text.casefold())
+    return re.findall(r'\w+', text)
+
+
+# Elsewhere in the docket, a quote must be long enough that matching it says where it came from.
+ELSEWHERE_MIN_WORDS = 5
+
+
+def _quote_in(quote, text):
+    """Whether a quote is in a passage. Its characters as written, or its words in order, where the passage may also
+    have short numbers the quote leaves out: footnote markers printed in the middle of a sentence."""
+    if _norm(quote) in _norm(text):
+        return True
+    words = _words(quote)
+    if not words:
+        return False
+    pattern = r'(?: \d{1,3})* '.join(re.escape(w) for w in words)
+    return re.search(rf'(?<!\S){pattern}(?!\S)', ' '.join(_words(text))) is not None
+
+
+def _pages(docket):
+    """Every (doc, page) of a docket, in order."""
+    for d in getattr(docket, 'documents', []):
+        for p in d.pages:
+            yield d.n, p['page']
+
+
 def verify_quotes(value, docket):
-    """Mark each {"doc", "page", "quote"} in a step's answer as verified when the quote is on that page.
+    """Mark each {"doc", "page", "quote"} in a step's answer as verified when the quote is on that page or runs onto
+    the next. A quote of several words found instead on another page of the docket is verified there: its doc and
+    page are corrected, and `cited` keeps where the answer said it was.
 
     Returns (value with "verified" added to each quote, checked, verified).
     """
     counts = {'checked': 0, 'verified': 0}
 
+    def on_page(quote, doc, page, run_on=True):
+        here = docket.page_text(doc, page) or ''
+        following = docket.page_text(doc, page + 1) or '' if run_on else ''      # a quote may run onto it
+        return _quote_in(quote, f'{here} {following}')
+
+    def elsewhere(quote):
+        pages = list(_pages(docket))
+        return next(({'doc': d, 'page': p} for run_on in (False, True) for d, p in pages
+                     if on_page(quote, d, p, run_on)), None)
+
     def walk(node):
         if isinstance(node, dict):
             if {'doc', 'page', 'quote'} <= set(node):
-                page = docket.page_text(node['doc'], node['page']) or ''
-                following = docket.page_text(node['doc'], node['page'] + 1) or ''       # a quote may run onto it
-                ok = bool(node['quote'].strip()) and _norm(node['quote']) in _norm(f'{page} {following}')
+                quote = node['quote']
+                cited = node.get('cited') or {'doc': node['doc'], 'page': node['page']}
+                checked = {k: v for k, v in node.items() if k not in ('verified', 'cited')} | cited
+                found = None
+                if quote.strip() and on_page(quote, cited['doc'], cited['page']):
+                    found = cited
+                elif len(_words(quote)) >= ELSEWHERE_MIN_WORDS:
+                    found = elsewhere(quote)
                 counts['checked'] += 1
-                counts['verified'] += ok
-                return {**node, 'verified': ok}
+                counts['verified'] += found is not None
+                if found is not None and found != cited:
+                    return {**checked, **found, 'cited': cited, 'verified': True}
+                return {**checked, 'verified': found is not None}
             return {k: walk(v) for k, v in node.items()}
         if isinstance(node, list):
             return [walk(v) for v in node]

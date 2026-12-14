@@ -35,6 +35,15 @@ def key_of(*parts):
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:32]
 
 
+def reverify(result, docket):
+    """A stored step result with its quotes checked again by the current rules, so a reused answer is judged the
+    same way as a new one."""
+    if not isinstance(result, dict) or result.get('answer') is None:
+        return result
+    answer, checked, verified = layers.verify_quotes(result['answer'], docket)
+    return {**result, 'answer': answer, 'quotes_checked': checked, 'quotes_verified': verified}
+
+
 class Runner:
     def __init__(self, pipeline, store, settings, decision, reasoning, log=print):
         self.pipeline = pipeline
@@ -211,7 +220,7 @@ class Runner:
         cached = self.store.cached_record(key)
         if cached:
             self._save(run_id, number, 'steps', node_id, key, None, reused=True)
-            return cached['value']
+            return reverify(cached['value'], docket)
         self._check_budget()
         started = time.monotonic()
         reply = await self.reasoning.ask(SYSTEM, base, history, prompt, step.returns)

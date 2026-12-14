@@ -500,10 +500,15 @@ can't tell doesn't take a docket out of the study.
 | L12b The change | design | L12a yes | a one-sentence description, quoted | L12a |
 
 A reasoning-model answer with a verified quote overrides the scan's answer. A
-quote is verified when its words appear on the cited page, or start there and
-run onto the next page, ignoring case, spacing, curly quotes and words
-hyphenated across a line break. In the answer key's run, those last two rules
-recovered over half the quotes that had failed.
+quote is verified when its words appear in order on the cited page, or start
+there and run onto the next page. Case, punctuation, quote marks and spacing
+don't count, an ordinal split by a space ("26 th") is one word, and the page
+may have short numbers the quote leaves out: footnote markers printed in the
+middle of a sentence. A quote of five words or more that is on another page of
+the docket is verified there; its document and page are corrected, and
+`cited` keeps where the answer said it was. Stored answers are checked again
+whenever a run reuses them, so a change to these rules applies to every run
+after it without new model calls.
 For the yes/no steps about whether something happened (L3_*, L5a, L6b, L7a,
 L7b, L11a, L12a), the step may also answer "none found": the documents show
 nothing of the kind, so no passage can show it. That needs no quote, overrides

@@ -727,6 +727,50 @@ def test_a_quote_may_cross_a_line_break_hyphen_or_run_onto_the_next_page():
     assert checked['a']['verified'] and checked['b']['verified'] and not checked['c']['verified']
 
 
+class _TwoDocuments:
+    """Two documents: a footnote marker mid-sentence, a split ordinal, a defined term in quotes."""
+    class _Doc:
+        def __init__(self, n, pages):
+            self.n, self.pages = n, [{'page': p, 'text': t} for p, t in pages.items()]
+
+    def __init__(self):
+        self.documents = [
+            self._Doc(1, {1: 'Morrill House, LLC (“Applicants”) have appealed a decision of the ZBA.',
+                          2: 'The DRB denied the permit.6 Applicants seek a variance for the lot.'}),
+            self._Doc(2, {1: 'Dated at Barre, Vermont, this 26 th day of August, 2004.',
+                          2: 'The proposed project includes thirty dwelling units on three new lots.'})]
+
+    def page_text(self, doc, page):
+        for d in self.documents:
+            if d.n == doc:
+                return next((p['text'] for p in d.pages if p['page'] == page), None)
+        return None
+
+
+def test_a_quote_may_leave_out_footnote_markers_spacing_and_punctuation():
+    quotes = {'footnote': {'doc': 1, 'page': 2, 'quote': 'The DRB denied the permit. Applicants seek a variance'},
+              'ordinal': {'doc': 2, 'page': 1, 'quote': 'this 26th day of August, 2004'},
+              'marks': {'doc': 1, 'page': 1, 'quote': 'Applicants have appealed a decision of the ZBA'},
+              'reworded': {'doc': 1, 'page': 1, 'quote': 'Applicants appealed the decision of the ZBA'},
+              'number': {'doc': 1, 'page': 2, 'quote': 'The DRB denied the permit 7'}}
+    checked, n, verified = layers.verify_quotes(quotes, _TwoDocuments())
+    assert (n, verified) == (5, 3)
+    assert checked['footnote']['verified'] and checked['ordinal']['verified'] and checked['marks']['verified']
+    assert not checked['reworded']['verified'] and not checked['number']['verified']
+
+
+def test_a_quote_cited_to_the_wrong_page_is_verified_where_it_is():
+    quotes = [{'doc': 1, 'page': 1, 'quote': 'includes thirty dwelling units on three new lots'},
+              {'doc': 1, 'page': 1, 'quote': 'thirty dwelling units'}]
+    checked, n, verified = layers.verify_quotes(quotes, _TwoDocuments())
+    assert (n, verified) == (2, 1)
+    assert checked[0] == {'doc': 2, 'page': 2, 'quote': quotes[0]['quote'], 'cited': {'doc': 1, 'page': 1},
+                          'verified': True}
+    assert not checked[1]['verified']                       # too short to place elsewhere
+    again, _, _ = layers.verify_quotes(checked, _TwoDocuments())   # checking again keeps the correction
+    assert again == checked
+
+
 def test_final_gate_failure_blanks_ending_fields():
     pipeline = build(THRESHOLDS)
     scan = {
