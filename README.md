@@ -9,7 +9,9 @@ Every extraction question is listed in [docs/PIPELINE.md](docs/PIPELINE.md).
 The research questions that shaped what we extract, and the columns and queries
 that answer them, are in [docs/RESEARCH-QUESTIONS.md](docs/RESEARCH-QUESTIONS.md):
 they are analysis over the data, not part of the pipeline. Background for
-anyone starting work here is in [docs/CONTEXT.md](docs/CONTEXT.md).
+anyone starting work here is in [docs/CONTEXT.md](docs/CONTEXT.md), and
+[docs/IMPROVING.md](docs/IMPROVING.md) says how the pipeline is tuned against
+an answer key.
 
 ## What the system does
 
@@ -239,17 +241,3 @@ unusual pricing (such as DeepSeek's peak hours) gets its own kind. Keys go in
 | `appeals/site/` | the public site: the MCP server, the read-only API and the dashboard page |
 | `deploy/` | the systemd unit for the public site |
 | `data/` | the SQLite store (`appeals.sqlite`), PDFs, listing snapshots and releases (not in git) |
-
-## Status
-
-Ingest holds every PDF, the September and October 2026 listing snapshots
-and all page text. The September material was imported once from the
-prototype, and dockets are recomputed by the new rules. The extraction graph
-is built and checked, and can be inspected in the dashboard. It has been
-improved pass by pass against a 64-docket answer key (Jev for the scan,
-DeepSeek Flash for the steps), with the gate thresholds set from it; [docs/IMPROVING.md](docs/IMPROVING.md) has the method and where
-things stand. The whole corpus has been scanned once, for drawing the key;
-the production run rescanned it on October 19, 2026, after a fresh crawl, and
-became the first published release (v0.0.1, release `0faee78a2c22`).
-[docs/PIPELINE.md](docs/PIPELINE.md) is the design, and
-[docs/CONTEXT.md](docs/CONTEXT.md) explains how we got here.

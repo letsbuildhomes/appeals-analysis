@@ -1,7 +1,31 @@
 # Instructions for agents
 
-Read [docs/CONTEXT.md](docs/CONTEXT.md) before working here, especially "How
-the user works".
+Read [docs/CONTEXT.md](docs/CONTEXT.md) before working here.
+
+## How the user works
+
+- **Questions get answers, not actions.** When the user asks how to do
+  something or where a decision should live, answer in chat. Edit files, run
+  pipelines or spend money only when asked directly.
+- **Commit only when asked.**
+- **Keep work inside this repository.** The old project is read-only
+  reference.
+- **Don't copy code or move data from the old project until the user asks.**
+  The goal is a lean design, not a port. When a piece is carried over, rewrite
+  it to fit here.
+- **Write plainly.** Docs say what something does and why, in ordinary
+  English.
+- **Docs describe how things work, not results.** Scores, counts and run
+  outcomes go in the chat, commit messages or release notes, never in a doc,
+  where they go stale. Lab notebooks, exploratory write-ups and report helpers
+  stay untracked.
+- **Visuals are standalone HTML pages.** Serve them on `0.0.0.0` and share
+  the LAN address (`192.168.88.3`), since `localhost` is unreachable for the
+  user.
+- **Decisions about definitions are the user's.** Bring them a short question
+  with a recommendation. Prefer questions about general rules over questions
+  about individual cases: rules fitted to the reference cases were a main
+  failure of the prototype.
 
 ## Secrets
 

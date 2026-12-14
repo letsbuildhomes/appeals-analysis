@@ -1,9 +1,8 @@
 # Improving the pipeline against the answer key
 
-The home base for improvement passes: run the pipeline on the answer key's dockets, score it, judge the change,
-fix the pipeline (or the key, or the definitions), and repeat. Read this before starting a pass; after one, report
-with the post-experiment assessment below and add the pass to [IMPROVING-LOG.md](IMPROVING-LOG.md). Write findings
-as general rules, not as fixes for one docket.
+How improvement passes work: run the pipeline on the answer key's dockets, score it, judge the change, fix the
+pipeline (or the key, or the definitions), and repeat. Read this before starting a pass; after one, report with the
+post-experiment assessment below. Write findings as general rules, not as fixes for one docket.
 
 ## How a pass runs
 
@@ -12,7 +11,7 @@ scripts that read them are in `scripts/answer-key/`.
 
 | Step | Command (from the repository root) | What it does |
 |---|---|---|
-| Run | `uv run appeals run --model live --dockets "<the 64>" --tag key` | The pipeline on the key's dockets. Scans and steps are cached, so only what changed is paid for; a facts-only change costs nothing. A change to the scan reruns every step: about $0.90. |
+| Run | `uv run appeals run --model live --dockets "<the 64>" --tag key` | The pipeline on the key's dockets. Scans and steps are cached, so only what changed is paid for; a facts-only change costs nothing. A change to the scan reruns every step. |
 | Score | `uv run python scripts/answer-key/score.py <run> --load` | Loads the key into `reference_answers` and scores field by field, per item for per-group fields, development and held-back apart. Writes `disagreements-<run>.json`. |
 | Compare | `uv run python scripts/answer-key/compare.py <before> <after> --change "<name>=<field>,<field>"` (one `--change` per change; `scope` stands for the scope fields) | Scores both runs against today's key and prints the verdict, the change table, scope movement and the ranked regressions for the assessment. Writes `compare-<before>-<after>.json`. |
 | Noise | `uv run python scripts/answer-key/noise.py <run> <fresh-run>` | Two runs of the same pipeline (the second with `--fresh-steps`), compared answer by answer: flip rates by area, field and step. |
@@ -40,9 +39,8 @@ much" without adjudication:
   moved into or out of scope; the untouched fields are the noise reading, named only if they move beyond the band
   (then look for a bug or a missed target). Net loss if more dockets moved wrongly than rightly or the counted net
   units fall below the band; net improvement if more moved rightly or they rise above it, noting any counted field
-  below it; a wash otherwise. The band is ±8 units: chance alone moved the whole key by +6, −6 and −5 net units
-  (pass 4, the noise check, pass 6b), about 45 units gross each time. Until pass 6c the verdict counted every
-  field, so full reruns were decided by noise. A field's own move inside the band is noise too.
+  below it; a wash otherwise. The band is ±8 units, set from reruns of an unchanged pipeline, which move the
+  whole key by a few net units and dozens gross. A field's own move inside the band is noise too.
 - **A full rerun is also a noise reading.** When the scan changes, every step reruns, so the fields no change
   targets show what chance alone does. Report them apart from the targeted fields.
 - **Branches.** Some fields answer one chain of questions: a standard's level, result and condition; the ending
@@ -84,24 +82,24 @@ Keep each part short; tables come from `compare.py`, the rest is your reading of
   classifier skips it. Apply verdicts to the key instead of re-examining them.
 - **Never rescan the corpus while iterating.** Passes run on the key's dockets only. The corpus is scanned again
   once, in the final pipeline run after iterating ends. Changing scan wording is fine during a pass: it rescans
-  only the key's dockets, but it changes every step's cache key, so the pass becomes a full rerun (about $0.65).
+  only the key's dockets, but it changes every step's cache key, so the pass becomes a full rerun.
 - **Settle definitions before relabeling.** Definition questions go to the project owner with a recommendation.
   Write the answer into the step prompt (or the option meaning) that answers the field: a step reads only its own
   prompt, the options of the question it answers, and the system prompt, never codebook notes, a scan question's
-  option meanings or the key's edge cases (C2 in 6b, the lot rulings in 6c). `make_prompt.py` copies step prompts
+  option meanings or the key's edge cases. `make_prompt.py` copies step prompts
   into the labeling prompt, so the labelers get it too; `edge_cases.md` is for labeler-only guidance.
 - **Fix the key's consistency in code** where a codebook rule decides it (such as results "not decided" for a
   standard not decided), rather than with another agent pass.
-- **Measure noise before judging small effects.** Rerunning the same pipeline moves about 45 units gross across
-  the key. A field that sits at the same error count under several designs (other questions, passes 5b and 5b2)
-  may be at its noise floor, or limited by its key.
+- **Measure noise before judging small effects.** Rerunning the same pipeline moves dozens of units gross across
+  the key. A field that sits at the same error count under several designs may be at its noise floor, or limited
+  by its key.
 - **Say what a step should do, not what it shouldn't.** Rules written as prohibitions ("never derive units from
-  lots") lost to any number the decision stated; the affirmative definition fixed them (6a). Lists of exclusions
-  grow with every case.
+  lots") lose to any number the decision states; an affirmative definition holds. Lists of exclusions grow with
+  every case.
 - **Steps that write long lists are expensive.** A step that writes many quoted items costs several times a
-  yes/no step (5b).
+  yes/no step.
 - **Check a fix on the cases it targets before judging the total.** A change can hit every target and still score
-  a loss on a convention the key disagrees with itself on (6a); settle the convention, then rescore.
+  a loss on a convention the key disagrees with itself on; settle the convention, then rescore.
 
 ## Building or extending the key
 
@@ -135,59 +133,6 @@ characters left out. Every fourth docket in a stratum is held back: 13 in all.
 - 21 dockets in scope by the rule. Every label passes the code check.
 - **Held-back caveat:** 5 of the 13 held-back dockets (101-5-07, 223-10-08, 38-2-00, 54-5-15, 90-6-01) have
   been through adjudication, and 223-10-08 shaped a definition. Treat the other 8 as the clean held-back set,
-  or draw fresh held-back dockets before the production run.
+  or draw fresh held-back dockets before relying on a held-back score.
 - **Known key convention gap:** for kinds of permission, labelers often wrote "not stated" where the pipeline
   writes "no". The scripts treat this as a convention; decide which is right and fix one side.
-
-## Where things stand
-
-Pipeline at commit `4099881` plus the cleanup and pass 6e; latest run `20261019-050906-8c70`. Scored without
-adjudication, against the key as it stands:
-
-| | Development (51 dockets) | Held back (13) |
-|---|---|---|
-| Scope right | 50 | 11 |
-| In-scope dockets found | 17 of 18 | 3 of 3 |
-| False passes | 0 | 2 (23-ENV-00104, 38-2-00) |
-| Field agreement, dockets in scope on both sides | 93% (1,101 of 1,190) | 96% (202 of 210) |
-
-- **The one development miss** is 23-2-06, an inn with the owners' living quarters, which L1c flipped to "not
-  housing" by chance in pass 6a.
-- **Where development errors are:** other questions 17, judgment standards 27 (levels 14, results 8, conditions
-  5), condition-challenge lists 10, kinds of permission 4, kind of relief 4.
-- **Noise:** chance alone moves about 45 units gross per full rerun; the wash band is ±8. About a fifth of errors
-  are coin flips; the rest repeat run to run (the noise check in the log).
-- **Passes so far:** see [IMPROVING-LOG.md](IMPROVING-LOG.md). Kept: grounds evidence rules (3), conversions and
-  derived unit comparisons (4), the arguments ruling and ending gate (5a), this-permission scope and units said
-  affirmatively (6a), remands entered as judgment (6b), the lot rules in L6d (6c) and what an earlier-permits or
-  who-can-appeal question must name (6e). Reverted: the question-first L9 (5b) and the codebook rule register (6d).
-
-## Open ideas, not yet tried
-
-Roughly in order of expected value.
-
-1. **A clean held-back score** before the production run (see the held-back caveat).
-2. **Judgment standards** (27 development errors, mostly stable): read the stable errors by pattern before changing
-   prompts.
-3. **Sibling dockets** (a quarter of the corpus shares a decision): a sentence in the Base naming the siblings, or
-   an anchoring step for shared dockets only. Agreed in principle and deferred.
-4. **Unstable scope steps.** Rerun noise has moved scope three times (90-6-01, 23-2-06, 118-7-03), each on a
-   borderline case. Consider asking a scope step twice when it contradicts a confident scan.
-5. **Other questions** sit near their noise floor (about 19 answers move by chance): any experiment there needs two
-   runs to read.
-6. **Rules the key's labelers follow that no step says yet** (the review in the log): a boundary adjustment, after
-   the fact, even if denied, a state appeal with its own docket, accessory units, care-housing counts, and four in
-   the grounds. Write one into its step when an error points to it.
-7. **The kinds-of-permission convention:** "not stated" against "no" (see the key section).
-8. **Misfiled documents in the corpus.** Document 1 of 189-11-10 is a Stowe Highlands entry (35-3-11 Vtec) filed
-   under this docket. Start with a manual exclusion list of (document, docket) pairs.
-9. **Quote check leftovers.** About 36 of 90 failed quotes were paraphrases or text not on the page. Footnote
-   numbers inside quoted text are one fixable cause.
-
-## Open definition questions
-
-Raised as "both defensible" by adjudicators and not yet put to the project owner:
-- Is a party later dismissed as an appellant still listed among the appellants?
-- When decision dates conflict across documents (such as September 12 against 13), which wins?
-- Is a town board's authority against the state's on wastewater a "permits" question?
-- Does a court's hedged recital ("it appears that two lots were sought") state a count?

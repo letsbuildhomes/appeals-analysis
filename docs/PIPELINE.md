@@ -270,19 +270,14 @@ Statement of Questions or by appealing a denial that rested on it. G2 asks how f
 got; G5 asks whether anyone actually made such an argument, judged by the argument rather than by the topic
 coming up. `discretion_at_issue` and `discretion_decided` come from G5 and its follow-ups.
 
-**How G5 was chosen.** It was tested in December 2026 against 57 appeals read in full by reviewers
-(`data/judgment-check-2026-12/`), after a check found the judgment-standard fields flagging topics whose dispute
-turned on a number, a definition or a state rule. What it settled:
-- **The scan's "no" is reliable, its "yes" is not:** below a 0.3 chance, 0 of 233 topic answers were wrong; at
-  0.5 or more, 64 of 100 were, mostly a subjective argument on one topic spilling onto its neighbors, or a topic
-  only mentioned. So the follow-up runs from 0.3 up and confirms or refutes.
+**Why G5 is shaped this way.**
+- **The scan's "no" is reliable, its "yes" is not:** a subjective argument on one topic spills onto its
+  neighbors, and a topic that is only mentioned looks argued. So a follow-up runs from a 0.3 chance up and
+  confirms or refutes each "yes".
 - **One specific question per topic, not a list of arguments:** listing each topic's arguments and classifying
   them missed arguments, listed the court's own findings and changed between runs.
-- **Results:** with the follow-up, 43 of 46 appeals and 353 of 377 topics agreed with the reviewers' readings,
-  against 35 and 323 for `judgment_at_issue` and `judgment_grounds`, and 13 of 13 on the 14 appeals held out.
 
-**How these questions were chosen.** The grounds experiments (October 2026) tested the questions on the
-decision model before they were built, against a temporary 46-docket answer key. What they settled:
+**Why these questions are shaped this way.**
 - **One level question per kind,** not "at issue?" and "how far?" separately: the two gave the same answers.
 - **Kinds grouped by what moves together:** 21 topics became the 7 judgment groups, and 25 candidate other
   questions became 9. Catch-alls ("another standard", "any discretion?") were dropped: the decision model
@@ -293,9 +288,8 @@ decision model before they were built, against a temporary 46-docket answer key.
   because it runs through every criterion.
 - **Conditions are a form, not a topic:** a follow-up asks whether each dispute was about a condition, and
   G4 catches challenges no group does.
-- **Results against the key:** the judgment groups caught 48 of 54 central cases (23 false flags); the other
-  questions 67 of 75 (38 false flags). Answers at a top probability of 0.6 or more repeated exactly between
-  two scans; closer calls did not, which is why the follow-ups are worded by that line.
+- **Close calls get a follow-up:** answers below a top probability of 0.6 change between scans, so the
+  follow-ups are worded by that line.
 
 | ID | Question | Answers | Asked by | Feeds |
 |---|---|---|---|---|
@@ -346,7 +340,7 @@ Thresholds are in `config.toml`, set against the answer key.
 
 | Gate | Condition | Passes to |
 |---|---|---|
-| Scope | P(in scope) from S1–S4 above a low threshold (0.05): continue, with L1 checking scope first. At or below it: stop. The answer key found real cases scanned as low as 0.09, and confident scans that were out of scope, so the threshold is low and every docket that continues is checked. | L1, then all steps / stop |
+| Scope | P(in scope) from S1–S4 above a low threshold (0.05): continue, with L1 checking scope first. At or below it: stop. Real cases can scan low and confident scans can be out of scope, so the threshold is low and every docket that continues is checked. | L1, then all steps / stop |
 | Counts | U1, U2 or U3 stated, or U4/U5 is more or fewer at or above `counts` (0.3) | L6 |
 | Grounds | G1 yes at or above `grounds` (0.3, low so dockets with arguments are rarely skipped) | L7, L8 |
 | Review | C1 is not "not stated" | L10 |
@@ -505,15 +499,13 @@ it was dismissed.
 - **Out of scope:** one decision-model request and no reasoning-model calls.
 - **In scope:** the same request, plus roughly 15 to 40 small reasoning-model
   calls on one cached `Base`, depending on the gates, the flagged items and
-  the answers along each chain. The first live test (Tuggle PUD, October 2026)
-  made 29 calls costing about a cent off-peak.
+  the answers along each chain.
 
-## Still open
+## Models and thresholds
 
-- The reasoning model. DeepSeek Flash is in use; any model reached through
-  the Anthropic or OpenAI API can be added as a file in `providers/` and
-  chosen in `config.toml`.
-- The budget for the production run.
+The reasoning model is DeepSeek Flash. Any model reached through the Anthropic
+or OpenAI API can be added as a file in `providers/` and chosen in
+`config.toml`.
 
 The gate thresholds and the long-context threshold (28,000 estimated tokens)
 are set in `config.toml`, against the answer key described in

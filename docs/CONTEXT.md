@@ -7,29 +7,7 @@ by case. This repository keeps what was learned and leaves the rest behind.
 This page is the part worth knowing. The [README](../README.md) says what we're
 building, and [PIPELINE.md](PIPELINE.md) gives the current design in detail.
 [IMPROVING.md](IMPROVING.md) is how improvement passes against the answer key
-are run and judged, and where things stand: read it before changing the
-pipeline. [IMPROVING-LOG.md](IMPROVING-LOG.md) records every pass.
-
-## How the user works
-
-- **Questions get answers, not actions.** When the user asks how to do
-  something or where a decision should live, answer in chat. Edit files, run
-  pipelines or spend money only when asked directly.
-- **Commit only when asked.**
-- **Keep work inside this repository.** The old project is read-only
-  reference.
-- **Don't copy code or move data from the old project until the user asks.**
-  The goal is a lean design, not a port. When a piece is carried over, rewrite
-  it to fit here.
-- **Write plainly.** Docs say what something does and why, in ordinary
-  English.
-- **Visuals are standalone HTML pages.** Serve them on `0.0.0.0` and share
-  the LAN address (`192.168.88.3`), since `localhost` is unreachable for the
-  user.
-- **Decisions about definitions are the user's.** Bring them a short question
-  with a recommendation. Prefer questions about general rules over questions
-  about individual cases: rules fitted to the reference cases were a main
-  failure of the prototype.
+are run and judged: read it before changing the pipeline.
 
 ## The research
 
@@ -53,38 +31,27 @@ claimed:
 
 ## The corpus
 
-These figures come from the September 2026 snapshot. The old project's
-`analysis/doc-types/` and `analysis/case-length/` pages show them in full.
+The old project's `analysis/doc-types/` and `analysis/case-length/` pages
+measure the corpus in full.
 
-- **Size.** About 2,600 listing entries pointing to 2,560 distinct PDFs,
-  posted 2000–2026, about 100 a year.
 - **The court's type tag can't filter.** The listing's document-type filter
   splits by era: almost everything posted before 2017 is tagged "Opinions"
-  and almost everything after is "Decisions". "Orders" (4) and "Judgements"
-  (1) are barely used. Every document is some kind of ruling.
-- **What the documents are.** By content: summary judgment rulings 34%,
-  merits decisions after a hearing 19%, other motion rulings 17%, dismissal
-  rulings 13%, post-judgment rulings 10%, short judgment orders 4%,
-  procedural orders 2%.
+  and almost everything after is "Decisions". Every document is some kind of
+  ruling.
 - **Which documents carry which facts.** Background facts (the project, the
   town's decision, the appellants, the grounds, the filing date) come mainly
   from merits and summary judgment decisions. End dates and outcomes come
   from merits decisions, post-judgment rulings and judgment orders. Dropping
   any document type would cost end dates, so all documents are kept.
-- **Dockets.** One docket per case gives about 1,760 dockets. 60% have a
-  single document. Only about 43% of dockets have a document that says
+- **Most dockets have one document,** and many have no document that says
   outright that it ends the case ("This concludes the matter").
-- **Length.** The median docket is about 21k characters (about 5k tokens);
-  the longest is about 420k. Roughly 3% exceed the decision model's standard
-  context, and few of those are in scope. They are mostly Act 250 and
-  state-permit disputes with one very long merits decision.
+- **A few dockets are very long.** They exceed the decision model's standard
+  context and need its long-context mode. Most are Act 250 and state-permit
+  disputes with one very long merits decision.
 - **Shared decisions are copied.** A decision issued in several dockets
   appears in full in each docket's text, so some sibling dockets have
   identical text. That costs extra calls, and it means extraction must keep to
   the docket at hand.
-- **Expected in-scope share.** The prototype's estimate was roughly a fifth
-  to a quarter of cases, with a sizable uncertain group. This hasn't been
-  measured under the new definitions.
 
 ## The decision model
 
@@ -158,21 +125,13 @@ reproduction) solved problems this rewrite deliberately doesn't have.
 ## Settled decisions
 
 - **Storage.** The pipeline's working store is SQLite (`data/appeals.sqlite`),
-  in write-ahead-log mode so the dashboard can read during a run. Analysis
-  of finished results (output snapshots, an MCP server for querying them,
-  and a public data dashboard) uses DuckDB, and is designed separately.
+  in write-ahead-log mode so the dashboard can read during a run. Releases,
+  which the public site and MCP server serve, are DuckDB files.
 - **The reasoning model is not fixed.** DeepSeek Flash is in use for now;
   others will be tried by adding them in `providers/` and choosing them in
   `config.toml`.
-
 - **Thresholds.** The gate thresholds and the long-context threshold are set in
   `config.toml`, against the answer key.
 - **The answer key** was labeled by model agents and corrected by adjudication;
   [IMPROVING.md](IMPROVING.md) says how, and how passes are run and judged.
 - **The corpus is rescanned only in the production run**, never while iterating.
-
-## Open decisions
-
-The user will decide these, so don't assume them:
-- the reasoning model and the budget for the production run,
-- whether to draw fresh held-back dockets before the production run.
